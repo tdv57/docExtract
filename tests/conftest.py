@@ -9,7 +9,7 @@ from src.docextract.main import app
 
 
 @pytest.fixture(autouse=True)
-def fake_env (monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[Any, Any, Any]:
+def fake_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[Any, Any, Any]:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("LLM__OPENROUTER_API_KEY", "test-key")
     monkeypatch.setenv("LLM__OPEN_AI_BASE_URL", "https://example.test/v1")

@@ -1,24 +1,31 @@
 import pytest
-from pydantic import ValidationError
-from src.docextract.core.config.settings import Settings, _format_validation_error
+from fastapi.testclient import TestClient
+from src.docextract.core.config.settings import get_settings
+from src.docextract.main import app
 
 
 def test_missing_env_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("LLM__OPENROUTER_API_KEY", raising=False)
-    monkeypatch.setenv("LLM__OPEN_AI_BASE_URL", "https://example.test/v1")
-    monkeypatch.setenv("LLM__TYPE_SAFE_BASE_URL", "https://example.test/v2")
 
-    with pytest.raises(ValidationError) as exc_info:
-        Settings(_env_file=None)
+    with pytest.raises(RuntimeError) as exc_info:
+        get_settings()
 
-    message = _format_validation_error(exc_info.value)
+    message = str(exc_info.value)
     assert "LLM__OPENROUTER_API_KEY" in message
     assert ".env.example" in message
 
-def test_hidden_variable(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("LLM__OPENROUTER_API_KEY", "secret_key")
-    monkeypatch.setenv("LLM__OPEN_AI_BASE_URL", "https://example.test/v1")
-    monkeypatch.setenv("LLM__TYPE_SAFE_BASE_URL", "https://example.test/v2")
 
-    settings = Settings(_env_file=None)
+def test_hidden_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = get_settings()
     assert str(settings.llm.openrouter_api_key) == "**********"
+
+
+def test_app_fail_fast_with_missing_env_variables(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("LLM__OPENROUTER_API_KEY", raising=False)
+
+    with pytest.raises(RuntimeError) as exc_info, TestClient(app):
+        pass
+
+    message = str(exc_info.value)
+    assert "LLM__OPENROUTER_API_KEY" in message
+    assert ".env.example" in message

@@ -10,12 +10,14 @@ class Settings(BaseSettings):
 
     llm: LlmSettings
 
+
 def _format_validation_error(validation_error: ValidationError) -> str:
     lines = ["Le fichier .env (voir .env.example) comporte des erreurs : "]
     for error in validation_error.errors():
         env_name = "__".join(str(part) for part in error["loc"]).upper()
-        lines.append(f" - {env_name}: {error["msg"]}")
+        lines.append(f" - {env_name}: {error['msg']}")
     return "\n".join(lines)
+
 
 @lru_cache
 def get_settings() -> Settings:
