@@ -1,0 +1,6 @@
+Full Stack Developer – NovaTech Solutions (Lyon)
+NovaTech Solutions, an innovative startup specialized in smart energy management, is recruiting a Full Stack Developer on a permanent contract (CDI) to strengthen its product team of 12 people.
+Your missions: design and maintain our web applications (React / Node.js), take part in the architecture of our APIs, and collaborate with designers and data scientists to deliver new features every sprint.
+Profile sought: minimum 3 years of experience, mastery of JavaScript/TypeScript, a taste for teamwork and for code quality.
+We offer: €45,000 – €55,000 gross/year, 3 days of remote work per week, meal vouchers, premium health insurance and an annual training budget.
+To apply: send your CV to recrutement@novatech-solutions.example

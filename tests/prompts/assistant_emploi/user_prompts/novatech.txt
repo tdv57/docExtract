@@ -1,0 +1,9 @@
+Peux tu m'indiquer le salaire, le lieu pour cette offre d'emploi stp:
+
+Développeur·se Full Stack – NovaTech Solutions (Lyon)
+
+NovaTech Solutions, startup innovante spécialisée dans la gestion énergétique intelligente, recrute un·e Développeur·se Full Stack en CDI pour renforcer son équipe produit de 12 personnes.
+Vos missions : concevoir et maintenir nos applications web (React / Node.js), participer à l’architecture de nos API, et collaborer avec les designers et data scientists pour livrer de nouvelles fonctionnalités chaque sprint.
+Profil recherché : 3 ans d’expérience minimum, maîtrise de JavaScript/TypeScript, goût du travail en équipe et de la qualité du code.
+Nous offrons : 45 000 – 55 000 € brut/an, 3 jours de télétravail par semaine, tickets restaurant, mutuelle premium et budget formation annuel.
+Pour postuler : envoyez votre CV à [recrutement@novatech-solutions.example](mailto:recrutement@novatech-solutions.example)
