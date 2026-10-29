@@ -1,7 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
-from src.docextract.core.config.settings import get_settings
-from src.docextract.main import app
+
+from docextract.core.config.settings import get_settings
+from docextract.main import app
 
 
 def test_missing_env_variable(monkeypatch: pytest.MonkeyPatch) -> None:

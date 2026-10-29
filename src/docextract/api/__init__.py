@@ -1,3 +1,3 @@
-from src.docextract.api.router import api_router
+from docextract.api.router import api_router
 
 __all__ = ["api_router"]

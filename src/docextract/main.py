@@ -3,8 +3,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from src.docextract.api import api_router
-from src.docextract.core.config import get_settings
+from docextract.api import api_router
+from docextract.core.config import get_settings
 
 
 @asynccontextmanager

@@ -4,8 +4,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from src.docextract.core.config.settings import get_settings
-from src.docextract.main import app
+
+from docextract.core.config.settings import get_settings
+from docextract.main import app
 
 
 @pytest.fixture(autouse=True)

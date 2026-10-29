@@ -2,7 +2,8 @@ from functools import lru_cache
 
 from pydantic import ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from src.docextract.core.config.llm_settings import LlmSettings
+
+from docextract.core.config.llm_settings import LlmSettings
 
 
 class Settings(BaseSettings):
