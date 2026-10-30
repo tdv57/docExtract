@@ -3,8 +3,10 @@ from pathlib import Path
 import pytest
 from openai import AsyncOpenAI
 from openai.types.chat import (
+    ChatCompletion,
     ChatCompletionContentPartTextParam,
     ChatCompletionMessageParam,
+    ChatCompletionSystemMessageParam,
     ChatCompletionUserMessageParam,
 )
 
@@ -53,16 +55,20 @@ async def _get_llm_response(llm_client: AsyncOpenAI, filename: str, explanation:
     settings = get_settings()
     llm_client = get_llm_client()
     system_prompt = load_prompt("assistant_emploi", "v1")
-    system_content: list[ChatCompletionContentPartTextParam] = [
-        ChatCompletionContentPartTextParam(type="text", text=system_prompt)
-    ]
+    system_message: ChatCompletionSystemMessageParam = \
+        ChatCompletionSystemMessageParam(
+            role="system",
+            content=system_prompt
+        )
     path = PROMPTS_TEST_DIR / filename
     prompt = _read_path(path)
-    user_message: list[ChatCompletionMessageParam] = [
+    messages: list[ChatCompletionMessageParam] = [
+        system_message,
         ChatCompletionUserMessageParam(
             role="user", content=[ChatCompletionContentPartTextParam(type="text", text=prompt)]
         )
     ]
-    response = await llm_call(system_content, user_message, llm_client, settings.llm.model)
+    response: ChatCompletion = \
+        await llm_call(messages, llm_client, settings.llm.model)
     print(f"\n{explanation}\n")
     print_chat_completion(response)

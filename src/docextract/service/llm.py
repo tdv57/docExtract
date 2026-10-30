@@ -1,28 +1,57 @@
-from collections.abc import Iterable
+from collections.abc import AsyncGenerator
 
-from openai import AsyncOpenAI
+from fastapi.sse import ServerSentEvent
+from openai import AsyncOpenAI, OpenAIError
 from openai.types.chat import (
     ChatCompletion,
-    ChatCompletionContentPartTextParam,
+    ChatCompletionAssistantMessageParam,
     ChatCompletionMessageParam,
-    ChatCompletionSystemMessageParam,
+    ChatCompletionUserMessageParam,
 )
+
+from docextract.api.schemas.chat import Done, Error, TextDelta
+from docextract.enums.sse_event_enum import SseEventEnum
 
 
 async def llm_call(
-    system_content: Iterable[ChatCompletionContentPartTextParam],
     messages: list[ChatCompletionMessageParam],
     llm_client: AsyncOpenAI,
     llm_model: str,
     temperature: float = 0,
 ) -> ChatCompletion:
-
-    system_message = ChatCompletionSystemMessageParam(role="system", content=system_content)
     return await llm_client.chat.completions.parse(
         model=llm_model,
-        messages=[system_message, *messages],
+        messages=messages,
         temperature=temperature,
     )
+
+async def llm_stream(
+    history: list[ChatCompletionMessageParam],
+    user_message: ChatCompletionUserMessageParam,
+    llm_client: AsyncOpenAI,
+    llm_model: str,
+    temperature: float = 0,
+) -> AsyncGenerator[ServerSentEvent, None]:
+    messages = [*history, user_message]
+    assistant_text = ""
+    try:
+        chunks = await llm_client.chat.completions.create(
+            model=llm_model,
+            messages=messages,
+            temperature=temperature,
+            stream=True
+        )
+        async for chunk in chunks:
+            if chunk.choices and (delta := chunk.choices[0].delta.content):
+                assistant_text += delta
+                yield ServerSentEvent(event=SseEventEnum.CHAT, data=TextDelta(text=delta))
+    except OpenAIError as e:
+        yield ServerSentEvent(event=SseEventEnum.CHAT, data=Error(message=str(e)))
+        return
+
+    history.append(user_message)
+    history.append(ChatCompletionAssistantMessageParam(role="assistant",content=assistant_text))
+    yield ServerSentEvent(event=SseEventEnum.CHAT, data=Done())
 
 
 def print_chat_completion(chat_completion: ChatCompletion) -> None:

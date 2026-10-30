@@ -24,3 +24,10 @@ def fake_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[Any, 
 def client(fake_env: None):
     with TestClient(app) as c:
         yield c
+
+@pytest.fixture(autouse=True)
+def reset_overrides() -> Generator[None]:
+    yield
+    app.dependency_overrides.clear()
+
+
