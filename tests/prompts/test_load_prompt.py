@@ -4,7 +4,7 @@ from docextract.prompts import load_prompt
 
 
 def test_load_prompt():
-    prompt =  load_prompt("assistant_emploi", "v1")
+    prompt = load_prompt("assistant_emploi", "v1")
     assert prompt
 
 def test_load_prompt_unknown_version():
