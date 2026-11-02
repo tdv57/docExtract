@@ -1,7 +1,10 @@
+from collections.abc import AsyncIterator, Sequence
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
-from docextract.core.llm_client import get_llm_client
+from docextract.core.llm_client import get_llm_provider
+from docextract.enums.finish_reason_enum import FinishReasonEnum
+from docextract.llm.types import LlmResponse, LlmUsage, Message
 from docextract.main import app
 
 
@@ -9,20 +12,20 @@ def make_chunck(text: str | None):
     return SimpleNamespace(
         choices=[
             SimpleNamespace(
-                delta=SimpleNamespace(content=text) # permet de faire client.choices[0].delta.content = text moqué
+                delta=SimpleNamespace(content=text)  # permet de faire client.choices[0].delta.content = text moqué
             )
         ]
     )
 
-class FakeLLM:
 
+class FakeLLM:
     def __init__(self, tokens: list[str], error: Exception | None = None):
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
         self.calls: list[list[Any]] = []
         self.error = error
         self.tokens = tokens
 
-    async def _create(self, model, messages, stream = False, **_):
+    async def _create(self, model, messages, stream=False, **_):
         # On simule .create et les args sont listés sous la forme d'un dico
         self.calls.append(list(messages))  # on met le dico dans calls pour assert plus tard
 
@@ -32,15 +35,52 @@ class FakeLLM:
         if self.error:
             raise self.error
         return SimpleNamespace(
-            choices=[SimpleNamespace(message=SimpleNamespace(content="".join(self.tokens)))]
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content="".join(self.tokens)), finish_reason=FinishReasonEnum.stop
+                )
+            ],
+            usage=SimpleNamespace(completion_tokens_details=None, prompt_tokens=2, completion_tokens=5, total_tokens=7),
+            model="mymodel",
         )
 
     async def _stream(self) -> Any:
-        yield(SimpleNamespace(choices=[]))
+        yield (SimpleNamespace(choices=[]))
         for d in self.tokens:
             yield make_chunck(d)
         if self.error:
             raise self.error
 
-def use_fake_llm(fake: FakeLLM) -> None:
-    app.dependency_overrides[get_llm_client] = lambda: fake
+
+class FakeProvider:
+    def __init__(self, tokens: list[str], error: Exception | None = None):
+        self.tokens = tokens
+        self.error = error
+        self.calls: list[list[Message]] = []
+
+    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncIterator[str]:
+        self.calls.append(cast(list[Message], messages))
+        for token in self.tokens:
+            yield token
+        if self.error:
+            raise self.error
+
+    async def complete(self, messages: Sequence[Message], temperature: float = 0) -> LlmResponse:
+        self.calls.append(cast(list[Message], messages))
+        if self.error:
+            raise self.error
+        return LlmResponse(
+            text="".join(self.tokens),
+            model="mymodel",
+            finish_reason=FinishReasonEnum.stop,
+            usage=LlmUsage(
+                prompt_tokens=2,
+                completion_tokens=5,
+                total_tokens=7,
+                reasoning_tokens=None,
+            ),
+        )
+
+
+def use_fake_llm_provider(fake_provider: FakeProvider) -> None:
+    app.dependency_overrides[get_llm_provider] = lambda: fake_provider
