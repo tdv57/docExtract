@@ -3,10 +3,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from openai import AsyncOpenAI
 
-from docextract.core import get_llm_client
+from docextract.core import get_llm_provider
 from docextract.core.config.settings import get_settings
+from docextract.core.llm_client import get_llm_client
+from docextract.llm.provider import LlmProvider
 
 
 @pytest.fixture(autouse=True)
@@ -17,9 +18,11 @@ def fake_env(tmp_path: Path) -> Generator[Any, Any, Any]:
 
 
 @pytest.fixture
-async def llm_client() -> AsyncGenerator[AsyncOpenAI, None]:
+async def llm_provider() -> AsyncGenerator[LlmProvider, None]:
     get_llm_client.cache_clear()
-    llm_client = get_llm_client()
-    yield llm_client
-    await llm_client.close()
+    get_llm_provider.cache_clear()
+    llm_provider = get_llm_provider()
+    yield llm_provider
+    await llm_provider.aclose()
     get_llm_client.cache_clear()
+    get_llm_provider.cache_clear()
