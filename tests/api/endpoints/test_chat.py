@@ -76,6 +76,21 @@ def test_chat_streams_error(client: TestClient):
     ]
 
 
+def test_chat_streams_error_after_first_token(client: TestClient):
+    use_fake_llm_provider(
+        FakeProvider(tokens=["Bon", "jour"], error_after=1, error=DocExtractError(ErrorCode.LLM_ERROR, "boom"))
+    )
+
+    response = post_chat(client)
+    sse_response = parse_sse(response.text)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert sse_response == [
+        (SseEventEnum.CHAT, {"type": "text_delta", "text": "Bon"}),
+        (SseEventEnum.CHAT, {"type": "error", "message": "boom"}),
+    ]
+
+
 def test_history_is_saved(client: TestClient):
     fake = FakeProvider(["Sa", "lut"])
     use_fake_llm_provider(fake)

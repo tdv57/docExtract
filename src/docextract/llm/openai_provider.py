@@ -1,4 +1,5 @@
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import aclosing
 from typing import cast
 
 from openai import AsyncOpenAI, AsyncStream, OpenAIError
@@ -19,14 +20,15 @@ class OpenAIProvider:
         self._client = llm_client
         self._model = model
 
-    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncIterator[str]:
+    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncGenerator[str, None]:
         try:
             chunks: AsyncStream[ChatCompletionChunk] = await self._client.chat.completions.create(
                 model=self._model, messages=_to_openai_sdk(messages), temperature=temperature, stream=True
             )
-            async for chunk in chunks:
-                if chunk.choices and (delta := chunk.choices[0].delta.content):
-                    yield delta
+            async with aclosing(chunks) as stream:
+                async for chunk in stream:
+                    if chunk.choices and (delta := chunk.choices[0].delta.content):
+                        yield delta
         except OpenAIError as e:
             raise DocExtractError(ErrorCode.LLM_ERROR, str(e)) from e
 
