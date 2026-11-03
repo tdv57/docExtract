@@ -1,4 +1,5 @@
 from collections.abc import AsyncGenerator
+from contextlib import aclosing
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
@@ -16,9 +17,10 @@ async def stream_chat(
     messages = [*history, message]
     assistant_text = ""
     try:
-        async for delta in llm_provider.stream(messages):
-            assistant_text += delta
-            yield TextDelta(text=delta)
+        async with aclosing(llm_provider.stream(messages)) as stream:
+            async for delta in stream:
+                assistant_text += delta
+                yield TextDelta(text=delta)
     except DocExtractError as e:
         if e.error_code != ErrorCode.LLM_ERROR:
             raise

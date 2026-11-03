@@ -1,4 +1,5 @@
-from collections.abc import AsyncIterator, Sequence
+import asyncio
+from collections.abc import AsyncGenerator, Sequence
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -53,17 +54,34 @@ class FakeLLM:
 
 
 class FakeProvider:
-    def __init__(self, tokens: list[str], error: Exception | None = None):
+    def __init__(
+        self,
+        tokens: list[str],
+        error: Exception | None = None,
+        error_after: int | None = None,
+        gate: asyncio.Event | None = None,
+    ):
         self.tokens = tokens
         self.error = error
         self.calls: list[list[Message]] = []
+        self.error_after = error_after
+        self.gate = gate
+        self.closed = False
+        self.client_closed = False
 
-    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncIterator[str]:
+    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncGenerator[str, None]:
         self.calls.append(cast(list[Message], messages))
-        for token in self.tokens:
-            yield token
-        if self.error:
-            raise self.error
+        try:
+            for i, token in enumerate(self.tokens):
+                if self.error and i == self.error_after:
+                    raise self.error
+                yield token
+                if i == 0 and self.gate:
+                    await self.gate.wait()  # simule une interruption de réseau
+            if self.error and self.error_after is None:
+                raise self.error
+        finally:
+            self.closed = True
 
     async def complete(self, messages: Sequence[Message], temperature: float = 0) -> LlmResponse:
         self.calls.append(cast(list[Message], messages))
@@ -80,6 +98,9 @@ class FakeProvider:
                 reasoning_tokens=None,
             ),
         )
+
+    async def aclose(self) -> None:
+        self.client_closed = True
 
 
 def use_fake_llm_provider(fake_provider: FakeProvider) -> None:
