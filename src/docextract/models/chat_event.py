@@ -19,4 +19,9 @@ class Error(BaseModel):
     message: str
 
 
-ChatEventData = Annotated[TextDelta | Done | Error, Field(discriminator="type")]
+class ContextEvent(BaseModel):
+    type: Literal[ChatMessageTypeEnum.CONTEXT] = ChatMessageTypeEnum.CONTEXT
+    message: str
+
+
+ChatEventData = Annotated[TextDelta | Done | Error | ContextEvent, Field(discriminator="type")]
