@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import AsyncGenerator, Sequence
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from docextract.core.llm_client import get_llm_provider
 from docextract.enums.finish_reason_enum import FinishReasonEnum
@@ -105,3 +105,7 @@ class FakeProvider:
 
 def use_fake_llm_provider(fake_provider: FakeProvider) -> None:
     app.dependency_overrides[get_llm_provider] = lambda: fake_provider
+
+
+def get_message_with_n_tokens(n_tokens: int, role: Literal["system", "user", "assistant"], tag: str = ""):
+    return Message(role=role, content=tag + "a" * (4 * (n_tokens - 4) - len(tag)))
