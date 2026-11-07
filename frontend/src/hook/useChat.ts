@@ -35,8 +35,8 @@ export function useChat() {
   };
 
   const sendMessage = async (message: Omit<Message, 'role'> & { role: 'user' }) => {
-    message.content = message.content.trim();
-    if (isStreaming || !message.content) return;
+    const content = message.content.trim();
+    if (isStreaming || !content) return;
     setError('');
     setNotice('');
     setIsStreaming(true);
@@ -44,13 +44,13 @@ export function useChat() {
     setMessages((prev) => {
       return [
         ...prev,
-        { role: RoleEnumValue.USER, content: message.content, id: crypto.randomUUID() },
+        { role: RoleEnumValue.USER, content, id: crypto.randomUUID() },
         { role: RoleEnumValue.ASSISTANT, content: '', id: crypto.randomUUID() },
       ];
     });
 
     try {
-      await chatStream(conversationId.current, message.content, onEvent);
+      await chatStream(conversationId.current, content, onEvent);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Une erreur est survenue');
     } finally {
