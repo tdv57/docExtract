@@ -32,7 +32,6 @@ it('Doit répondre correctement au message si tout est valide', async () => {
 
   await act(async () =>
     result.current.sendMessage({
-      id: 'user-test',
       role: RoleEnumValue.USER,
       content: '   Salut   ',
     }),
@@ -49,13 +48,9 @@ it('Doit répondre correctement au message si tout est valide', async () => {
 it('Doit appeler chatstream avec le même conversationId', async () => {
   const { result } = renderHook(() => useChat());
 
-  await act(async () =>
-    result.current.sendMessage({ id: 'user-test', role: RoleEnumValue.USER, content: 'Salut' }),
-  );
+  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
 
-  await act(async () =>
-    result.current.sendMessage({ id: 'user-test', role: RoleEnumValue.USER, content: 'Salut' }),
-  );
+  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
 
   expect(mockedChatStream.mock.calls[0][0]).toBe(mockedChatStream.mock.calls[1][0]);
 });
@@ -97,9 +92,7 @@ it('Doit renseigner un message de notification si il y en a un', async () => {
 
   const { result } = renderHook(() => useChat());
 
-  await act(async () =>
-    result.current.sendMessage({ id: 'user-test', role: RoleEnumValue.USER, content: 'Salut' }),
-  );
+  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
 
   expect(result.current.messages.length).toBe(2);
   expect(result.current.notice).toBe('context message');
@@ -115,9 +108,7 @@ it('Doit renvoyer une erreur sans message', async () => {
 
   const { result } = renderHook(() => useChat());
 
-  await act(async () =>
-    result.current.sendMessage({ id: 'user-test', role: RoleEnumValue.USER, content: 'Salut' }),
-  );
+  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
 
   expect(result.current.error).toBe('error message');
 });
@@ -128,18 +119,14 @@ it("Doit rattraper l'erreur de chatStream et renvoyer une erreur sans message", 
   });
 
   const { result } = renderHook(() => useChat());
-  await act(async () =>
-    result.current.sendMessage({ id: 'user-test', role: RoleEnumValue.USER, content: 'Salut' }),
-  );
+  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
   expect(result.current.error).toBe(`Erreur HTTP 500: error`);
   expect(result.current.isStreaming).toBe(false);
 });
 
 it('Ne doit pas appeler chatstream si le content est vide', async () => {
   const { result } = renderHook(() => useChat());
-  await act(async () =>
-    result.current.sendMessage({ id: 'user-test', role: RoleEnumValue.USER, content: '     ' }),
-  );
+  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: '     ' }));
   expect(mockedChatStream).toHaveBeenCalledTimes(0);
 });
 

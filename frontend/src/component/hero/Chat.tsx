@@ -1,0 +1,31 @@
+import { useChat } from '@/hook/useChat';
+import { ChatInput } from '../card/ChatInput';
+import { MessageList } from '../card/MessageList';
+
+export function Chat() {
+  const { messages, error, notice, sendMessage, isStreaming } = useChat();
+  return (
+    <>
+      <div className="mx-auto h-screen w-3/4 flex flex-col gap-4">
+        <MessageList messages={messages} isStreaming={isStreaming} />
+        {notice && (
+          <p className="mx-auto w-full rounded-md border border-amber-500/50 bg-amber-500/10  px-4  py-2 text-md text-amber-700 dark:text-amber-400">
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p
+            role="alert"
+            className="mx-auto w-full rounded-md border border-destructive/50 bg-destructive/10 px-4 py-2 text-md text-destructive"
+          >
+            {error}
+          </p>
+        )}
+        <ChatInput
+          disabled={isStreaming}
+          onSend={(message: string) => sendMessage({ role: 'user', content: message })}
+        />
+      </div>
+    </>
+  );
+}

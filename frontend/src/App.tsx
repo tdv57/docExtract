@@ -1,7 +1,9 @@
+import { Chat } from './component/hero/Chat';
+
 function App() {
   return (
     <>
-      <div>DocExtract</div>
+      <Chat />
     </>
   );
 }

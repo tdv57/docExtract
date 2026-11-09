@@ -21,7 +21,7 @@ export type ContextEventT = {
 
 export type ChatEventDataT = TextDeltaT | DoneT | ErrorT | ContextEventT;
 
-export type Message = {
+export type MessageT = {
   id: string;
   role: RoleEnum;
   content: string;

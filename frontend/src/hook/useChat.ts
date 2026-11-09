@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import type { ChatEventDataT, Message } from '../types/chat';
+import type { ChatEventDataT, MessageT } from '../types/chat';
 import { ChatMessageTypeEnumValue } from '../enums/ChatMessageTypeEnum';
 import { chatStream } from '../api/ChatStream';
 import { RoleEnumValue } from '../enums/RoleEnum';
 
 export function useChat() {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<MessageT[]>([]);
   const [notice, setNotice] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
@@ -15,7 +15,7 @@ export function useChat() {
     switch (event.type) {
       case ChatMessageTypeEnumValue.TEXT_DELTA:
         setMessages((prev) => {
-          const assitantMessage: Message | undefined = prev.at(-1);
+          const assitantMessage: MessageT | undefined = prev.at(-1);
           if (!assitantMessage) return prev;
           return [
             ...prev.slice(0, -1),
@@ -34,7 +34,7 @@ export function useChat() {
     }
   };
 
-  const sendMessage = async (message: Omit<Message, 'role'> & { role: 'user' }) => {
+  const sendMessage = async (message: Omit<MessageT, 'role' | 'id'> & { role: 'user' }) => {
     const content = message.content.trim();
     if (isStreaming || !content) return;
     setError('');
