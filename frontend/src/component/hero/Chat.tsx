@@ -3,7 +3,8 @@ import { ChatInput } from '../card/ChatInput';
 import { MessageList } from '../card/MessageList';
 
 export function Chat() {
-  const { messages, error, notice, sendMessage, isStreaming } = useChat();
+  const { messages, error, notice, sendMessage, isStreaming, stopMessage, input, setInput } =
+    useChat();
   return (
     <>
       <div className="mx-auto h-screen w-3/4 flex flex-col gap-4">
@@ -22,8 +23,11 @@ export function Chat() {
           </p>
         )}
         <ChatInput
-          disabled={isStreaming}
           onSend={(message: string) => sendMessage({ role: 'user', content: message })}
+          isStreaming={isStreaming}
+          onStop={stopMessage}
+          input={input}
+          setInput={(message: string) => setInput(message)}
         />
       </div>
     </>

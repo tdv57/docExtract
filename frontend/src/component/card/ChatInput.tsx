@@ -1,21 +1,22 @@
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowUp } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowUp, SquareIcon } from 'lucide-react';
 
 type ChatInputPropsT = {
   onSend: (message: string) => void;
-  disabled?: boolean;
+  onStop: () => void;
+  input: string;
+  setInput: (input: string) => void;
+  isStreaming: boolean;
 };
 
-export function ChatInput({ onSend, disabled = false }: ChatInputPropsT) {
-  const [value, setValue] = useState<string>('');
-  const canSend = !!(!disabled && value.trim());
+export function ChatInput({ onSend, onStop, isStreaming, input, setInput }: ChatInputPropsT) {
+  const canSend = !!(!isStreaming && input.trim());
 
   function submit() {
     if (!canSend) return;
-    onSend(value);
-    setValue('');
+    onSend(input);
+    setInput('');
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -29,8 +30,8 @@ export function ChatInput({ onSend, disabled = false }: ChatInputPropsT) {
       <div className="pb-4 gap-6">
         <div className="relative">
           <Textarea
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             rows={1}
           />
@@ -38,10 +39,11 @@ export function ChatInput({ onSend, disabled = false }: ChatInputPropsT) {
             type="button"
             size="icon"
             className="absolute bottom-2 right-2 rounded-full"
-            disabled={!canSend}
-            onClick={() => submit()}
+            disabled={isStreaming ? false : !canSend}
+            aria-label={isStreaming ? 'Stop' : 'Send'}
+            onClick={isStreaming ? () => onStop() : () => submit()}
           >
-            <ArrowUp />
+            {isStreaming ? <SquareIcon /> : <ArrowUp />}
           </Button>
         </div>
       </div>

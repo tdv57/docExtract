@@ -9,6 +9,8 @@ export function useChat() {
   const [notice, setNotice] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
+  const [input, setInput] = useState<string>('');
+  const abortController = useRef<AbortController | undefined>(undefined);
 
   const conversationId = useRef(crypto.randomUUID());
   const onEvent = (event: ChatEventDataT) => {
@@ -40,7 +42,7 @@ export function useChat() {
     setError('');
     setNotice('');
     setIsStreaming(true);
-
+    abortController.current = new AbortController();
     setMessages((prev) => {
       return [
         ...prev,
@@ -50,13 +52,27 @@ export function useChat() {
     });
 
     try {
-      await chatStream(conversationId.current, content, onEvent);
+      await chatStream(conversationId.current, content, onEvent, abortController.current.signal);
     } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
       setError(e instanceof Error ? e.message : 'Une erreur est survenue');
     } finally {
       setIsStreaming(false);
+      setMessages((prev) => {
+        const last = prev.at(-1);
+        if (last?.role === RoleEnumValue.ASSISTANT && last.content === '') {
+          const lastUserMessage = prev.at(-2);
+          setInput(lastUserMessage ? lastUserMessage.content : '');
+          return prev.slice(0, -2);
+        }
+        return prev;
+      });
     }
   };
 
-  return { messages, error, notice, sendMessage, isStreaming };
+  const stopMessage = () => {
+    abortController.current?.abort();
+  };
+
+  return { messages, error, notice, sendMessage, isStreaming, stopMessage, input, setInput };
 }
