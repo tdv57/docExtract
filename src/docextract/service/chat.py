@@ -21,25 +21,29 @@ async def stream_chat(
 ) -> AsyncGenerator[ChatEventData, None]:
 
     assistant_text = ""
+    history: History = get_history(conversation_id, system_prompt, max_context_tokens, threshold_max_context_tokens)
+    n_message_removed_finally = 0
     try:
-        history: History = get_history(conversation_id, system_prompt, max_context_tokens, threshold_max_context_tokens)
         (messages, n_message_removed) = truncate_history(history, message)
+        n_message_removed_finally = n_message_removed
         if n_message_removed > 0:
             yield ContextEvent(message=f"{n_message_removed} messages ont été enlevé de l'historique")
         async with aclosing(llm_provider.stream(messages)) as stream:
             async for delta in stream:
                 assistant_text += delta
                 yield TextDelta(text=delta)
-        history.apply_round(
-            user_message=message,
-            assistant_message=Message(role="assistant", content=assistant_text),
-            n_message_removed=n_message_removed,
-        )
     except DocExtractError as e:
         if e.error_code not in {ErrorCode.LLM_ERROR, ErrorCode.CONTEXT_ERROR}:
             raise
         yield Error(message=e.message)
         return
+    finally:
+        if assistant_text != "":
+            history.apply_round(
+                user_message=message,
+                assistant_message=Message(role="assistant", content=assistant_text),
+                n_message_removed=n_message_removed_finally,
+            )
     yield Done()
 
 

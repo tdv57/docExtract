@@ -42,7 +42,12 @@ it('Doit répondre correctement au message si tout est valide', async () => {
     expect.objectContaining({ role: RoleEnumValue.USER, content: 'Salut' }),
     expect.objectContaining({ role: RoleEnumValue.ASSISTANT, content: 'Bonjour' }),
   ]);
-  expect(mockedChatStream).toHaveBeenCalledWith(expect.any(String), 'Salut', expect.any(Function));
+  expect(mockedChatStream).toHaveBeenCalledWith(
+    expect.any(String),
+    'Salut',
+    expect.any(Function),
+    expect.any(AbortSignal),
+  );
 });
 
 it('Doit appeler chatstream avec le même conversationId', async () => {
@@ -82,6 +87,32 @@ it('Doit faire passer isStreaming à true puis à false', async () => {
   expect(result.current.isStreaming).toBe(false);
 });
 
+it("Doit passer un signal à chatStream et l'aborter quand on appelle stop", async () => {
+  let signalSpied: AbortSignal | undefined;
+  mockedChatStream.mockImplementation(
+    async (_id: string, _message: string, _onEvent, signal?: AbortSignal) => {
+      signalSpied = signal;
+      await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()));
+    },
+  );
+
+  const { result } = renderHook(() => useChat());
+
+  let sending: Promise<void>;
+  act(() => {
+    sending = result.current.sendMessage(getUserMessage('Bonjour'));
+  });
+  expect(result.current.isStreaming).toBe(true);
+  expect(signalSpied?.aborted).toBe(false);
+
+  act(() => result.current.stopMessage());
+  await act(async () => {
+    await sending;
+  });
+  expect(result.current.isStreaming).toBe(false);
+  expect(signalSpied?.aborted).toBe(true);
+});
+
 it('Doit renseigner un message de notification si il y en a un', async () => {
   mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
     onEvent({ type: ChatMessageTypeEnumValue.TEXT_DELTA, text: 'Bon' });
@@ -98,11 +129,9 @@ it('Doit renseigner un message de notification si il y en a un', async () => {
   expect(result.current.notice).toBe('context message');
 });
 
-it('Doit renvoyer une erreur sans message', async () => {
+it("Doit renvoyer une erreur sans message si l'assistant n'a pas répondu", async () => {
   mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
     onEvent({ type: ChatMessageTypeEnumValue.ERROR, message: 'error message' });
-    onEvent({ type: ChatMessageTypeEnumValue.TEXT_DELTA, text: 'Bon' });
-    onEvent({ type: ChatMessageTypeEnumValue.TEXT_DELTA, text: 'jour' });
     onEvent({ type: ChatMessageTypeEnumValue.DONE });
   });
 
@@ -111,6 +140,26 @@ it('Doit renvoyer une erreur sans message', async () => {
   await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
 
   expect(result.current.error).toBe('error message');
+  expect(result.current.messages).toEqual([]);
+});
+
+it("Doit renvoyer une erreur avec les messages si l'assistant a répondu partiellement", async () => {
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent({ type: ChatMessageTypeEnumValue.TEXT_DELTA, text: 'Bon' });
+    onEvent({ type: ChatMessageTypeEnumValue.TEXT_DELTA, text: 'jour' });
+    onEvent({ type: ChatMessageTypeEnumValue.ERROR, message: 'error message' });
+    onEvent({ type: ChatMessageTypeEnumValue.DONE });
+  });
+
+  const { result } = renderHook(() => useChat());
+
+  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
+
+  expect(result.current.error).toBe('error message');
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ role: RoleEnumValue.USER, content: 'Salut' }),
+    expect.objectContaining({ role: RoleEnumValue.ASSISTANT, content: 'Bonjour' }),
+  ]);
 });
 
 it("Doit rattraper l'erreur de chatStream et renvoyer une erreur sans message", async () => {
@@ -178,4 +227,17 @@ it("Doit remettre les messages de contexte et d'erreur à 0 au second message", 
 
   expect(result.current.error).toBe('');
   expect(result.current.notice).toBe('');
+});
+
+it("Ne doit pas générer de message d'erreur sur un AbortError", async () => {
+  const abortController = new AbortController();
+  mockedChatStream.mockImplementation(async () => {
+    abortController.abort();
+  });
+
+  const { result } = renderHook(() => useChat());
+
+  await act(async () => result.current.sendMessage(getUserMessage('Salut')));
+  expect(result.current.error).toBe('');
+  expect(abortController.signal.aborted).toBe(true);
 });
