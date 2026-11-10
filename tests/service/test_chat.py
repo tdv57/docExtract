@@ -41,10 +41,17 @@ async def test_stream_chat_error_mid_stream():
 
     assert message_2 == [TextDelta(text="Bon"), Error(message="boom")]
 
-    assert _HISTORY["c1"] == History("c1", Message(role="system", content="system"), 1000, 0.6)
+    assert _HISTORY["c1"] == History("c1", Message(role="system", content="system"), 1000, 0.6).apply_round(
+        Message(role="user", content="Salut"), Message(role="assistant", content="Bon"), 0
+    ).apply_round(Message(role="user", content="ça va?"), Message(role="assistant", content="Bon"), 0)
 
     assert provider.calls[0] == [Message(role="system", content="system"), Message(role="user", content="Salut")]
-    assert provider.calls[1] == [Message(role="system", content="system"), Message(role="user", content="ça va?")]
+    assert provider.calls[1] == [
+        Message(role="system", content="system"),
+        Message(role="user", content="Salut"),
+        Message(role="assistant", content="Bon"),
+        Message(role="user", content="ça va?"),
+    ]
 
 
 async def test_interruption_closes_provider():
@@ -57,7 +64,10 @@ async def test_interruption_closes_provider():
     assert not provider.closed
     await sse.aclose()
     assert provider.closed
-    assert _HISTORY["c1"] == History("c1", Message(role="system", content="system"), 1000, 0.6)
+    expected = History("c1", Message(role="system", content="system"), 1000, 0.6).apply_round(
+        Message(role="user", content="Salut"), Message(role="assistant", content="Bon"), 0
+    )
+    assert _HISTORY["c1"] == expected
 
 
 async def test_message_too_large_trigger_single_error():
