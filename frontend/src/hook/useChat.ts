@@ -3,6 +3,7 @@ import type { ChatEventDataT, MessageT } from '../types/chat';
 import { ChatMessageTypeEnumValue } from '../enums/ChatMessageTypeEnum';
 import { chatStream } from '../api/ChatStream';
 import { RoleEnumValue } from '../enums/RoleEnum';
+import { deleteChat } from '@/api/Chat';
 
 export function useChat() {
   const [messages, setMessages] = useState<MessageT[]>([]);
@@ -74,5 +75,34 @@ export function useChat() {
     abortController.current?.abort();
   };
 
-  return { messages, error, notice, sendMessage, isStreaming, stopMessage, input, setInput };
+  const resetParams = () => {
+    setMessages([]);
+    setError('');
+    setNotice('');
+    setInput('');
+  };
+
+  const resetConversation = async () => {
+    const oldId = conversationId.current;
+    conversationId.current = crypto.randomUUID();
+    abortController.current?.abort();
+    resetParams();
+    try {
+      await deleteChat(oldId);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  return {
+    messages,
+    error,
+    notice,
+    sendMessage,
+    isStreaming,
+    resetConversation,
+    stopMessage,
+    input,
+    setInput,
+  };
 }

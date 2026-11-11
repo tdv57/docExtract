@@ -49,3 +49,7 @@ def get_history(
             conversation_id, system_prompt, max_context_tokens, threshold_max_context_tokens
         )
     return _HISTORY[conversation_id]
+
+
+def delete_history(conversation_id: str) -> None:
+    _HISTORY.pop(conversation_id, None)

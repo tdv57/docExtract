@@ -5,11 +5,18 @@ import { renderHook } from '@testing-library/react';
 import { useChat } from '../../hook/useChat';
 import { act } from 'react';
 import { RoleEnumValue } from '../../enums/RoleEnum';
+import { deleteChat } from '@/api/Chat';
 
 vi.mock('../../api/ChatStream', () => ({
   chatStream: vi.fn(),
 }));
 const mockedChatStream = vi.mocked(chatStream);
+
+vi.mock('../../api/Chat', () => ({
+  deleteChat: vi.fn(),
+}));
+
+const mockedDeleteChat = vi.mocked(deleteChat);
 
 const getUserMessage = (content: string) => ({
   id: 'test',
@@ -240,4 +247,86 @@ it("Ne doit pas générer de message d'erreur sur un AbortError", async () => {
   await act(async () => result.current.sendMessage(getUserMessage('Salut')));
   expect(result.current.error).toBe('');
   expect(abortController.signal.aborted).toBe(true);
+});
+
+it('Doit vider messages, error, notice et input sur un reset', async () => {
+  mockedChatStream.mockResolvedValue(undefined);
+  const { result } = renderHook(() => useChat());
+  await act(async () => {
+    await result.current.sendMessage(getUserMessage('Bonjour'));
+  });
+  act(() => {
+    result.current.setInput('Input');
+  });
+  await act(async () => {
+    await result.current.resetConversation();
+  });
+
+  expect(result.current.messages).toEqual([]);
+  expect(result.current.error).toBe('');
+  expect(result.current.notice).toBe('');
+  expect(result.current.input).toBe('');
+  expect(mockedDeleteChat).toHaveBeenCalledTimes(1);
+});
+
+it("Doit appeler deleteChat avec l'ancien id puis utiliser un nouvel id au message suivant", async () => {
+  const { result } = renderHook(() => useChat());
+  await act(async () => result.current.sendMessage(getUserMessage('Bonjour')));
+  await act(async () => result.current.resetConversation());
+  await act(async () => result.current.sendMessage(getUserMessage('Bonjour')));
+  expect(mockedDeleteChat).toHaveBeenCalledWith(mockedChatStream.mock.calls[0][0]);
+  expect(mockedChatStream.mock.calls[0][0]).not.toEqual(mockedChatStream.mock.calls[1][0]);
+});
+
+it('Doit stopper le stream en cours avant de réinitialiser', async () => {
+  let abortSignal: AbortSignal | undefined;
+  mockedChatStream.mockImplementation(
+    (_id, _message, _onEvent, signal) =>
+      new Promise<void>((_resolve, reject) => {
+        abortSignal = signal;
+        abortSignal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      }),
+  );
+
+  const { result } = renderHook(() => useChat());
+  expect(result.current.isStreaming).toBe(false);
+  let sending: Promise<void>;
+  act(() => {
+    sending = result.current.sendMessage(getUserMessage('Bonjour'));
+  });
+
+  expect(result.current.isStreaming).toBe(true);
+
+  act(() => {
+    result.current.resetConversation();
+  });
+
+  expect(abortSignal?.aborted).toBe(true);
+  await act(async () => {
+    await sending;
+  });
+  expect(result.current.isStreaming).toBe(false);
+});
+
+it('Doit tout vider même si deleteChat échoue', async () => {
+  mockedChatStream.mockResolvedValue(undefined);
+  mockedDeleteChat.mockRejectedValue(new Error('boom'));
+  const { result } = renderHook(() => useChat());
+  await act(async () => {
+    await result.current.sendMessage(getUserMessage('Bonjour'));
+  });
+  act(() => {
+    result.current.setInput('Input');
+  });
+  await act(async () => {
+    await result.current.resetConversation();
+  });
+
+  expect(result.current.messages).toEqual([]);
+  expect(result.current.error).toBe('');
+  expect(result.current.notice).toBe('');
+  expect(result.current.input).toBe('');
+  expect(mockedDeleteChat).toHaveBeenCalledTimes(1);
 });
