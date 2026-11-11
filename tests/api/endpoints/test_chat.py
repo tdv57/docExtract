@@ -5,13 +5,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import TypeAdapter, ValidationError
-from tests.fake_llm import FakeProvider, use_fake_llm_provider
+from tests.fake_llm import FakeProvider, get_message_with_n_tokens, use_fake_llm_provider
 
 from docextract.api.schemas.chat import ChatRequest
 from docextract.enums.sse_event_enum import SseEventEnum
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.service.history import _HISTORY
+from docextract.llm.types import Message
+from docextract.service.history import _HISTORY, History
 
 
 @pytest.fixture(autouse=True)
@@ -44,6 +45,10 @@ def parse_sse(body: str) -> list[tuple[str, Any]]:
 
 def post_chat(client: TestClient, message: str = "Bonjour", conversation_id: str = "c1"):
     return client.post("/api/chat", json={"conversation_id": conversation_id, "message": message})
+
+
+def delete_chat(client: TestClient, conversation_id: str = "c1"):
+    return client.delete(f"/api/chat/{conversation_id}")
 
 
 def test_chat_streams_deltas_then_done(client: TestClient):
@@ -143,3 +148,36 @@ def test_chat_rejects_empty_message(client: TestClient):
 def test_error_event_requires_message():
     with pytest.raises(ValidationError):
         TypeAdapter(ChatRequest).validate_python({"type": "error"})
+
+
+def test_delete_chat_return_204_and_empty_body(client: TestClient):
+    _HISTORY["c1"] = History("c1", Message(role="system", content="system"), 1000, 0.6)
+    _HISTORY["c1"].apply_round(
+        get_message_with_n_tokens(role="user", n_tokens=20, tag="u1"),
+        get_message_with_n_tokens(role="assistant", n_tokens=20, tag="a1"),
+        0,
+    )
+    res = delete_chat(client)
+    assert res.status_code == 204
+    assert res.content == b""
+    assert "c1" not in _HISTORY
+
+
+def test_delete_unknown_id_return_204(client: TestClient):
+    assert delete_chat(client).status_code == 204
+    assert delete_chat(client).status_code == 204
+
+
+def test_history_is_empty_after_delete(client: TestClient):
+    fake = FakeProvider(["Bonjour"])
+    use_fake_llm_provider(fake)
+    post_chat(client, "Bonjour", "c1")
+    post_chat(client, "ça va", "c1")
+    assert fake.calls[-1][1:] == [
+        {"role": "user", "content": "Bonjour"},
+        {"role": "assistant", "content": "Bonjour"},
+        {"role": "user", "content": "ça va"},
+    ]
+    delete_chat(client, "c1")
+    post_chat(client, "et toi?", "c1")
+    assert fake.calls[-1][1:] == [{"role": "user", "content": "et toi?"}]

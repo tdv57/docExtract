@@ -1,7 +1,7 @@
 from tests.fake_llm import get_message_with_n_tokens
 
 from docextract.service.context import truncate_history
-from docextract.service.history import History
+from docextract.service.history import _HISTORY, History, delete_history
 
 max_context_tokens = 100
 threshold_max_context_tokens = 1
@@ -50,3 +50,28 @@ def test_index_adances_after_truncation():
         ASSISTANT_MESSAGE,
         next_user,
     ]
+
+
+def test_delete_an_history():
+    history = History("c1", SYSTEM_MESSAGE, max_context_tokens, threshold_max_context_tokens)
+    history.apply_round(
+        get_message_with_n_tokens(role="user", n_tokens=20, tag="u1"),
+        get_message_with_n_tokens(role="assistant", n_tokens=20, tag="a1"),
+        0,
+    )
+    history2 = History("c2", SYSTEM_MESSAGE, max_context_tokens, threshold_max_context_tokens)
+    history2.apply_round(
+        get_message_with_n_tokens(role="user", n_tokens=20, tag="u1"),
+        get_message_with_n_tokens(role="assistant", n_tokens=20, tag="a1"),
+        0,
+    )
+    _HISTORY["c1"] = history
+    _HISTORY["c2"] = history2
+    delete_history("c1")
+    assert "c1" not in _HISTORY
+    assert _HISTORY["c2"] == history2
+
+
+def test_delete_history_not_existing_doesnt_trigger_error():
+    delete_history("c1")
+    delete_history("c1")

@@ -11,6 +11,7 @@ from docextract.enums.sse_event_enum import SseEventEnum
 from docextract.llm.types import Message
 from docextract.mapper.prompts import map_system_prompt
 from docextract.service.chat import stream_chat
+from docextract.service.history import delete_history
 
 chat_router = APIRouter(prefix="/chat")
 
@@ -33,3 +34,10 @@ async def chat(
     ) as stream:
         async for data in stream:
             yield ServerSentEvent(event=SseEventEnum.CHAT, data=data)
+
+
+@chat_router.delete("/{conversation_id}", status_code=204)
+async def delete_chat(
+    conversation_id: str,
+) -> None:
+    delete_history(conversation_id)
