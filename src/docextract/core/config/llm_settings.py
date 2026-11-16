@@ -6,13 +6,21 @@ class LlmSettings(BaseModel):
     open_ai_base_url: str
     type_safe_base_url: str
     model: str = "openai/gpt-6-luna"
+    resume_model: str = "z-ai/glm-5.3-flash"
     type_safe_model: str = "typesafe/jev-1.13"
     max_context_tokens: int = Field(
-        description="""Nombre maximum de token dans une conversation""", ge=10, le=100_000, default=1000
+        description="""Nombre maximum de token dans une conversation""", ge=1_000, le=1_000_000, default=10_000
     )
-    threshold_max_context_tokens: float = Field(
-        description="""Pourcentage du maximum de token auquel on va lorsque le max est rencontré""",
+    recent_messages_target_ratio: float = Field(
+        description="""Pourcentage du nombre de token max alloué pour les derniers messages auquel on doit revenir""",
         ge=0,
         le=1,
         default=0.6,
     )
+    summary_target_ratio: float = Field(
+        description="""Pourcentage du nombre de token max alloué pour le résumé auquel on doit revenir""",
+        ge=0,
+        le=1,
+        default=0.3,
+    )
+    encoding_name: str = "o200k_base"

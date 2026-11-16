@@ -13,6 +13,7 @@ dependencies = [
     "pydantic-settings>=2.16.2",
     "sqlalchemy[asyncio]>=2.1.6",
     "tenacity>=9.2.1",
+    "tiktoken>=0.14.0",
 ]
 
 [project.scripts]

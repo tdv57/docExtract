@@ -3,10 +3,12 @@ from collections.abc import AsyncGenerator, Sequence
 from types import SimpleNamespace
 from typing import Any, Literal, cast
 
-from docextract.core.llm_client import get_llm_provider
+from docextract.core import get_llm_provider, get_tokenizer
+from docextract.core.llm_client import get_llm_resume_provider
 from docextract.enums.finish_reason_enum import FinishReasonEnum
 from docextract.llm.types import LlmResponse, LlmUsage, Message
 from docextract.main import app
+from docextract.service.context import PER_MESSAGE_OVERHEAD
 
 
 def make_chunck(text: str | None):
@@ -103,9 +105,21 @@ class FakeProvider:
         self.client_closed = True
 
 
-def use_fake_llm_provider(fake_provider: FakeProvider) -> None:
+def use_fake_llm_provider(fake_provider: FakeProvider, fake_resume_provider: FakeProvider) -> None:
     app.dependency_overrides[get_llm_provider] = lambda: fake_provider
+    app.dependency_overrides[get_llm_resume_provider] = lambda: fake_resume_provider
 
 
 def get_message_with_n_tokens(n_tokens: int, role: Literal["system", "user", "assistant"], tag: str = ""):
-    return Message(role=role, content=tag + "a" * (4 * (n_tokens - 4) - len(tag)))
+    tokenizer = get_tokenizer()
+    token_id = tokenizer.encode_single_token(" a")
+    tag_encoded = tokenizer.encode(tag, disallowed_special=())
+    if len(tag_encoded) > n_tokens - PER_MESSAGE_OVERHEAD:
+        raise ValueError("Le nombre de tokens produit par le tag est plus grand que le nombre de tokens demandé")
+    tag_encoded_len = len(tag_encoded)
+    text_tokenized = tag_encoded + ([token_id] * (n_tokens - tag_encoded_len - PER_MESSAGE_OVERHEAD))
+    text = tokenizer.decode(text_tokenized)
+    assert len(tokenizer.encode(text, disallowed_special=())) == n_tokens - PER_MESSAGE_OVERHEAD, (
+        f"le texte ne se re-tokenise pas en {n_tokens} tokens mais en {len(tokenizer.encode(text))}"
+    )
+    return Message(role=role, content=text)

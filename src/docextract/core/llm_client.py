@@ -17,3 +17,8 @@ def get_llm_client() -> AsyncOpenAI:
 @lru_cache
 def get_llm_provider() -> LlmProvider:
     return OpenAIProvider(get_llm_client(), get_settings().llm.model)
+
+
+@lru_cache
+def get_llm_resume_provider() -> LlmProvider:
+    return OpenAIProvider(get_llm_client(), get_settings().llm.resume_model)

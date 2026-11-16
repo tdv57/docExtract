@@ -5,6 +5,7 @@ build/
 dist/
 wheels/
 *.egg-info
+.vscode 
 
 # Virtual environments
 .venv
@@ -12,5 +13,5 @@ wheels/
 backlog.txt
 backlog_claude.txt
 E2.md
-claude.md
+CLAUDE.md
 resume.txt

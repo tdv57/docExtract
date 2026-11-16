@@ -6,7 +6,7 @@ import pytest
 
 from docextract.core import get_llm_provider
 from docextract.core.config.settings import get_settings
-from docextract.core.llm_client import get_llm_client
+from docextract.core.llm_client import get_llm_client, get_llm_resume_provider
 from docextract.llm.provider import LlmProvider
 
 
@@ -26,3 +26,14 @@ async def llm_provider() -> AsyncGenerator[LlmProvider, None]:
     await llm_provider.aclose()
     get_llm_client.cache_clear()
     get_llm_provider.cache_clear()
+
+
+@pytest.fixture
+async def llm_resume_provider() -> AsyncGenerator[LlmProvider, None]:
+    get_llm_client.cache_clear()
+    get_llm_resume_provider.cache_clear()
+    llm_resume_provider = get_llm_resume_provider()
+    yield llm_resume_provider
+    await llm_resume_provider.aclose()
+    get_llm_client.cache_clear()
+    get_llm_resume_provider.cache_clear()
