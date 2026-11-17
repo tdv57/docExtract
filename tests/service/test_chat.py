@@ -12,8 +12,15 @@ from docextract.service.chat import stream_chat
 from docextract.service.context import prepare_messages
 from docextract.service.history import _HISTORY, History, get_history
 
-SYSTEM_MESSAGE = get_message_with_n_tokens(n_tokens=97, role="system")
-USER_MESSAGE = get_message_with_n_tokens(n_tokens=100, role="user")
+
+@pytest.fixture
+def system_message():
+    return get_message_with_n_tokens(n_tokens=97, role="system")
+
+@pytest.fixture
+def user_message():
+    return get_message_with_n_tokens(n_tokens=100, role="user")
+
 
 
 @pytest.fixture(autouse=True)
@@ -94,10 +101,10 @@ async def test_interruption_closes_provider():
     assert _HISTORY["c1"] == expected
 
 
-async def test_message_too_large_trigger_single_error():
+async def test_message_too_large_trigger_single_error(system_message):
     provider = FakeProvider(["Bon", "jour"])
     resume_provider = FakeProvider(["Res", "umé"])
-    history = get_history("c1", SYSTEM_MESSAGE, 1000, 0.6, 0.3)
+    history = get_history("c1", system_message, 1000, 0.6, 0.3)
     user_message = get_message_with_n_tokens(n_tokens=200, role="user", tag="user")
     before = prepare_messages(
         history.get_system_message(), history.get_resume(), user_message, history.get_recent_messages()
@@ -105,7 +112,7 @@ async def test_message_too_large_trigger_single_error():
     huge_message = get_message_with_n_tokens(n_tokens=1000, role="user", tag="huge")
     events = [
         event
-        async for event in stream_chat(huge_message, "c1", provider, resume_provider, SYSTEM_MESSAGE, 1000, 0.6, 0.3)
+        async for event in stream_chat(huge_message, "c1", provider, resume_provider, system_message, 1000, 0.6, 0.3)
     ]
 
     assert len(events) == 1
@@ -119,10 +126,10 @@ async def test_message_too_large_trigger_single_error():
     )
 
 
-async def test_truncation_emits_context_event_before_deltas():
+async def test_truncation_emits_context_event_before_deltas(system_message, user_message):
     provider = FakeProvider(["Bon", "jour"])
     resume_provider = FakeProvider([""])
-    history = get_history("c1", SYSTEM_MESSAGE, 1000, 1.0, 1.0)
+    history = get_history("c1", system_message, 1000, 1.0, 1.0)
     history.apply_round(
         get_message_with_n_tokens(n_tokens=200, role="user", tag="u1"),
         get_message_with_n_tokens(n_tokens=200, role="assistant", tag="a1"),
@@ -138,25 +145,25 @@ async def test_truncation_emits_context_event_before_deltas():
 
     events: list[TextDelta | Done | Error | ContextEvent] = [
         event
-        async for event in stream_chat(USER_MESSAGE, "c1", provider, resume_provider, SYSTEM_MESSAGE, 1000, 1.0, 1.0)
+        async for event in stream_chat(user_message, "c1", provider, resume_provider, system_message, 1000, 1.0, 1.0)
     ]
     expected_types: list[type] = [ContextEvent, TextDelta, TextDelta, Done]
     assert [type(e) for e in events] == expected_types
     assert provider.calls[-1] == [
-        SYSTEM_MESSAGE,
+        system_message,
         get_message_with_n_tokens(n_tokens=200, role="user", tag="u2"),
         get_message_with_n_tokens(n_tokens=200, role="assistant", tag="a2"),
-        USER_MESSAGE,
+        user_message,
     ]
 
 
-async def test_no_context_event_under_limit():
+async def test_no_context_event_under_limit(system_message, user_message):
     provider = FakeProvider(["Bon", "jour"])
     resume_provider = FakeProvider(["Res", "umé"])
 
     events = [
         event
-        async for event in stream_chat(USER_MESSAGE, "c1", provider, resume_provider, SYSTEM_MESSAGE, 1000, 0.6, 0.3)
+        async for event in stream_chat(user_message, "c1", provider, resume_provider, system_message, 1000, 0.6, 0.3)
     ]
 
     assert [type(e) for e in events] == [TextDelta, TextDelta, Done]
