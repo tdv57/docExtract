@@ -8,18 +8,20 @@ max_context_tokens = 1000
 recent_messages_target_ratio = 1
 summary_target_ratio = 1
 
+
 @pytest.fixture
 def system_message():
     return get_message_with_n_tokens(n_tokens=97, role="system")
+
 
 @pytest.fixture
 def user_message():
     return get_message_with_n_tokens(n_tokens=100, role="user")
 
+
 @pytest.fixture
 def assistant_message():
     return get_message_with_n_tokens(n_tokens=100, role="assistant")
-
 
 
 async def test_history_stable_while_under_limit(system_message):

@@ -17,10 +17,10 @@ from docextract.service.history import _HISTORY, History, get_history
 def system_message():
     return get_message_with_n_tokens(n_tokens=97, role="system")
 
+
 @pytest.fixture
 def user_message():
     return get_message_with_n_tokens(n_tokens=100, role="user")
-
 
 
 @pytest.fixture(autouse=True)

@@ -13,17 +13,21 @@ from docextract.service.resume import NO_RESUME
 def system_message():
     return get_message_with_n_tokens(n_tokens=97, role="system")
 
+
 @pytest.fixture
 def user_message():
     return get_message_with_n_tokens(n_tokens=200, role="user")
+
 
 @pytest.fixture
 def user_message_2():
     return get_message_with_n_tokens(n_tokens=100, role="user")
 
+
 @pytest.fixture
 def assistant_message():
     return get_message_with_n_tokens(n_tokens=200, role="assistant")
+
 
 max_context_tokens = 1000
 summary_target_ratio = 1
