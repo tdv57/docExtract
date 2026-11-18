@@ -68,8 +68,8 @@ async def test_stream_chat_error_mid_stream():
         Message(role="user", content="Salut"), Message(role="assistant", content="Bon"), 0, ""
     ).apply_round(Message(role="user", content="ça va?"), Message(role="assistant", content="Bon"), 0, "")
 
-    assert provider.calls[0] == [Message(role="system", content="system"), Message(role="user", content="Salut")]
-    assert provider.calls[1] == [
+    assert provider.calls[0].messages == [Message(role="system", content="system"), Message(role="user", content="Salut")]
+    assert provider.calls[1].messages == [
         Message(role="system", content="system"),
         Message(role="user", content="Salut"),
         Message(role="assistant", content="Bon"),
@@ -149,7 +149,7 @@ async def test_truncation_emits_context_event_before_deltas(system_message, user
     ]
     expected_types: list[type] = [ContextEvent, TextDelta, TextDelta, Done]
     assert [type(e) for e in events] == expected_types
-    assert provider.calls[-1] == [
+    assert provider.calls[-1].messages == [
         system_message,
         get_message_with_n_tokens(n_tokens=200, role="user", tag="u2"),
         get_message_with_n_tokens(n_tokens=200, role="assistant", tag="a2"),
