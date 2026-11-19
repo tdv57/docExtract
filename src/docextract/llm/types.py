@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
-from typing import Literal, Self, TypedDict
+from typing import Literal, TypedDict
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel
 
 from docextract.enums.finish_reason_enum import FinishReasonEnum
 
@@ -10,19 +10,23 @@ class Message(TypedDict):
     role: Literal["system", "user", "assistant"]
     content: str
 
+
 @dataclass(frozen=True)
 class ToolCall:
     id: str
-    name: str 
+    name: str
     arguments: str
-    
+
+
 @dataclass(frozen=True)
 class ToolDefinition:
     name: str
-    description: str 
+    description: str
     parameters: type[BaseModel]
 
+
 ToolChoice = Literal["auto", "none", "required"] | ToolDefinition
+
 
 @dataclass(frozen=True)
 class LlmUsage:
@@ -30,6 +34,7 @@ class LlmUsage:
     completion_tokens: int
     reasoning_tokens: int | None
     total_tokens: int
+
 
 @dataclass(frozen=True)
 class LlmResponse:

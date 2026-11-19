@@ -68,7 +68,10 @@ async def test_stream_chat_error_mid_stream():
         Message(role="user", content="Salut"), Message(role="assistant", content="Bon"), 0, ""
     ).apply_round(Message(role="user", content="ça va?"), Message(role="assistant", content="Bon"), 0, "")
 
-    assert provider.calls[0].messages == [Message(role="system", content="system"), Message(role="user", content="Salut")]
+    assert provider.calls[0].messages == [
+        Message(role="system", content="system"),
+        Message(role="user", content="Salut"),
+    ]
     assert provider.calls[1].messages == [
         Message(role="system", content="system"),
         Message(role="user", content="Salut"),
