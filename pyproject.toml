@@ -70,7 +70,7 @@ disallow_incomplete_defs = false
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-markers = ["llm: appelle un vrai LLM (payant), lancé à la demande"]
+markers = ["llm: appelle un vrai LLM (payant), lancé à la demande", "llm_v2: appelle un vrai LLM (payant), lancé à la demande"]
 addopts = "-m 'not llm'"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

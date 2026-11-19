@@ -1,12 +1,14 @@
 import pytest
-from openai import OpenAIError
+from openai import OpenAIError, omit
+from pydantic import create_model
 from tests.fake_llm import FakeLLM
 
 from docextract.enums.finish_reason_enum import FinishReasonEnum
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
 from docextract.llm.openai_provider import OpenAIProvider
-from docextract.llm.types import Message
+from docextract.llm.types import Message, ToolCall, ToolDefinition
+from docextract.mapper.llm import map_tool_definition_to_open_ai_tool
 
 MESSAGES: list[Message] = [Message(role="system", content="x")]
 
@@ -43,3 +45,40 @@ async def test_complete_translates_sdk_error_to_llm_error():
         await provider.complete(MESSAGES)
     assert exc.value.message == "boom"
     assert exc.value.error_code == ErrorCode.LLM_ERROR
+
+
+async def test_stream_fake_llm_called_with_omit_for_tools():
+    fake_llm = FakeLLM(["Bon", "jour"])
+    provider = OpenAIProvider(fake_llm, model="mymodel")  # type: ignore[arg-type]
+    assert [t async for t in provider.stream(MESSAGES)] == ["Bon", "jour"]
+    assert fake_llm.calls[0].tool_definitions is omit
+    assert fake_llm.calls[0].tool_choice is omit
+
+
+async def test_complete_fake_llm_called_with_omit_for_tools():
+    fake_llm = FakeLLM(["Bon", "jour"])
+    provider = OpenAIProvider(fake_llm, model="mymodel")  # type: ignore[arg-type]
+    await provider.complete(MESSAGES)
+    assert fake_llm.calls[0].tool_definitions is omit
+    assert fake_llm.calls[0].tool_choice is omit
+
+
+async def test_complete_fake_llm_call_with_tool():
+
+    ping_model = create_model(
+        "Ping",
+        host=(str, ...),
+        port=(int, 80),
+    )
+    expected = ping_model(host="example.com")
+    tool = ToolDefinition(parameters=ping_model, name="ping", description="Teste une connexion.")
+    fake_llm = FakeLLM(
+        ["Bon", "jour"], tool_calls=[ToolCall(id="1", name="ping", arguments=expected.model_dump_json())]
+    )
+    provider = OpenAIProvider(fake_llm, model="mymodel")  # type: ignore[arg-type]
+    await provider.complete(MESSAGES, tools=[tool], tool_choice="required")
+    assert fake_llm.calls[0].tool_definitions == [map_tool_definition_to_open_ai_tool(tool)]
+    assert fake_llm.calls[0].tool_definitions[0]["function"]["name"] == "ping"
+    assert fake_llm.calls[0].tool_definitions[0]["function"]["description"] == "Teste une connexion."
+    assert fake_llm.calls[0].tool_definitions[0]["function"]["parameters"] == ping_model.model_json_schema()
+    assert fake_llm.calls[0].tool_choice == "required"

@@ -65,7 +65,7 @@ class Salary(BaseModel):
     @model_validator(mode="after")
     def check_min_le_max(self) -> Self:
         if self.min_salary is not None and self.max_salary is not None and self.min_salary > self.max_salary:
-            raise ValueError("Le salaire minimum doit être infèrieur ou égal au salaire maximum")
+            raise ValueError("Le salaire minimum doit être inférieur ou égal au salaire maximum")
         return self
 
 
@@ -91,15 +91,15 @@ class JobPosting(BaseModel):
     )
     experience_min_years: int | None = Field(
         description=(
-            "Nombre minimum d'années d'expèrience demandé. "
-            "Pour « 3 à 5 ans », renseigner 3 ; pour « 5 ans minimum » ou « 5 ans d'expèrience », renseigner 5. "
+            "Nombre minimum d'années d'expérience demandé. "
+            "Pour « 3 à 5 ans », renseigner 3 ; pour « 5 ans minimum » ou « 5 ans d'expérience », renseigner 5. "
             "null si l'information n'est pas indiquée."
         ),
         ge=0,
     )
     experience_max_years: int | None = Field(
         description=(
-            "Nombre maximum d'années d'expèrience demandé. "
+            "Nombre maximum d'années d'expérience demandé. "
             "Pour « 3 à 5 ans », renseigner 5 ; null si aucune borne maximale n'est indiquée."
         ),
         ge=0,
@@ -163,5 +163,5 @@ class JobPosting(BaseModel):
             and self.experience_min_years is not None
             and self.experience_min_years > self.experience_max_years
         ):
-            raise ValueError("L'expèrience minimale doit être infèrieure ou égale à l'expèrience maximale")
+            raise ValueError("L'expérience minimale doit être inférieure ou égale à l'expérience maximale")
         return self

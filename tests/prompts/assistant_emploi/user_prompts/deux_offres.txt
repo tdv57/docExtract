@@ -1,0 +1,9 @@
+NovaTech Solutions, startup innovante spécialisée dans la gestion énergétique intelligente, recrute un·e Développeur·se Full Stack en CDI pour renforcer son équipe produit de 12 personnes.
+Vos missions : concevoir et maintenir nos applications web (React / Node.js), participer à l’architecture de nos API, et collaborer avec les designers et data scientists pour livrer de nouvelles fonctionnalités chaque sprint.
+Profil recherché : 3 ans d’expérience minimum, maîtrise de JavaScript/TypeScript, goût du travail en équipe et de la qualité du code.
+Nous offrons : 45 000 – 55 000 € brut/an, 3 jours de télétravail par semaine, tickets restaurant, mutuelle premium et budget formation annuel.
+Pour postuler : envoyez votre CV à [recrutement@novatech-solutions.example](mailto:recrutement@novatech-solutions.example)
+FICHORGA, éditeur de logiciels pour les études notariales (50 ans d'existence, plus de 200 collaborateurs), recrute un·e Développeur·se Java / Angular.
+Vos missions : concevoir et développer de nouvelles fonctionnalités, assurer la maintenance des applications, automatiser les tests, participer aux code reviews et respecter les obligations réglementaires de la profession notariale.
+Profil recherché : 4 ans d'expérience minimum en Java/Angular (Java 17+, JPA/Hibernate, PostgreSQL, API REST, JUnit, Git, Maven), esprit d'équipe et autonomie.
+Nous offrons : prime vacances, participation, RTT, mutuelle, tickets restaurant, parcours d'intégration avec référent.

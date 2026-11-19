@@ -109,7 +109,7 @@ def test_history_is_saved(client: TestClient):
     post_chat(client, "Bonjour")
     post_chat(client, "Et toi ?")
 
-    second_call = fake.calls[1]
+    second_call = fake.calls[1].messages
 
     assert [m["role"] for m in second_call] == ["system", "user", "assistant", "user"]
     assert second_call[1]["content"] == "Bonjour"
@@ -128,8 +128,8 @@ def test_resume_used_and_saved(client: TestClient):
     post_chat(client, "Et toi ?")
     post_chat(client, "Et toi ?")
 
-    second_call = fake.calls[1]
-    third_call = fake.calls[2]
+    second_call = fake.calls[1].messages
+    third_call = fake.calls[2].messages
 
     assert [m["role"] for m in second_call] == ["system", "user", "user"]
     assert second_call[1]["content"] == PREFIX_RESUME_MESSAGE + "Résumé"
@@ -151,8 +151,8 @@ def test_resume_not_updated_if_no_resume(client: TestClient):
     post_chat(client, "Et toi ?")
     post_chat(client, "Et toi ?")
 
-    second_call = fake.calls[1]
-    third_call = fake.calls[2]
+    second_call = fake.calls[1].messages
+    third_call = fake.calls[2].messages
 
     assert [m["role"] for m in second_call] == ["system", "user"]
     assert second_call[1]["content"] == "Et toi ?"
@@ -170,7 +170,7 @@ def test_history_not_updated_if_failed(client: TestClient):
         post_chat(client, "Et toi ?")
     except DocExtractError:
         ...
-    second_call = fake.calls[1]
+    second_call = fake.calls[1].messages
     assert [m["role"] for m in second_call] == ["system", "user"]
     assert second_call[1]["content"] == "Et toi ?"
 
@@ -182,8 +182,8 @@ def test_isolated_history_with_different_conversation_id(client: TestClient):
     post_chat(client, "Bonjour", "c1")
     post_chat(client, "Et toi ?", "c2")
 
-    first_call = fake.calls[0]
-    second_call = fake.calls[1]
+    first_call = fake.calls[0].messages
+    second_call = fake.calls[1].messages
     assert [m["role"] for m in first_call] == ["system", "user"]
     assert first_call[1]["content"] == "Bonjour"
     assert [m["role"] for m in second_call] == ["system", "user"]
@@ -224,11 +224,11 @@ def test_history_is_empty_after_delete(client: TestClient):
     use_fake_llm_provider(fake, FakeProvider(["Rés", "umé"]))
     post_chat(client, "Bonjour", "c1")
     post_chat(client, "ça va", "c1")
-    assert fake.calls[-1][1:] == [
+    assert fake.calls[-1].messages[1:] == [
         {"role": "user", "content": "Bonjour"},
         {"role": "assistant", "content": "Bonjour"},
         {"role": "user", "content": "ça va"},
     ]
     delete_chat(client, "c1")
     post_chat(client, "et toi?", "c1")
-    assert fake.calls[-1][1:] == [{"role": "user", "content": "et toi?"}]
+    assert fake.calls[-1].messages[1:] == [{"role": "user", "content": "et toi?"}]
