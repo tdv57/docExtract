@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from docextract.llm.provider import LlmProvider
-from docextract.llm.types import LlmResponse, Message
+from docextract.llm.types import LlmResponse, TextMessage
 from docextract.prompts import load_prompt
 
 pytestmark = pytest.mark.llm
@@ -50,12 +50,12 @@ async def test_empty(llm_resume_provider: LlmProvider):
 
 async def _get_llm_response(llm_resume_provider: LlmProvider, filename: str, explanation: str):
     system_prompt = load_prompt("assistant_resume", "v1", max_tokens=str(int(10_000 * 0.2)))
-    system_message: Message = Message(role="system", content=system_prompt)
+    system_message: TextMessage = TextMessage(role="system", content=system_prompt)
     path = PROMPTS_TEST_DIR / filename
     messages_raw = _load_messages(path)
     messages = [system_message]
     for m in messages_raw:
-        messages.append(Message(role=m["role"], content=m["content"]))
+        messages.append(TextMessage(role=m["role"], content=m["content"]))
     response: LlmResponse = await llm_resume_provider.complete(messages)
     print(f"\n{explanation}\n")
     print(response)

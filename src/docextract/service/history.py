@@ -19,7 +19,7 @@ from typing import Self
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.llm.types import Message
+from docextract.llm.types import TextMessage
 
 
 @dataclass(frozen=True)
@@ -38,15 +38,15 @@ class History:
     def __init__(
         self,
         conversation_id: str,
-        system_prompt: Message,
+        system_prompt: TextMessage,
         max_context_tokens: int,
         recent_messages_target_ratio: float,
         summary_target_ratio: float,
     ) -> None:
         self.conversation_id: str = conversation_id
-        self._system_message: Message = system_prompt
+        self._system_message: TextMessage = system_prompt
         self._index: int = 0
-        self._history: list[Message] = []
+        self._history: list[TextMessage] = []
         self._resume: str = ""
         self.context_limits: ContextLimits = ContextLimits(
             max_context_tokens, recent_messages_target_ratio, summary_target_ratio
@@ -57,18 +57,18 @@ class History:
             return ""
         return self._resume
 
-    def get_system_message(self) -> Message:
+    def get_system_message(self) -> TextMessage:
         return self._system_message
 
     def apply_round(
-        self, user_message: Message, assistant_message: Message, n_message_removed: int, resume: str
+        self, user_message: TextMessage, assistant_message: TextMessage, n_message_removed: int, resume: str
     ) -> Self:
         self._history.extend([user_message, assistant_message])
         self._index += n_message_removed
         self._resume = resume
         return self
 
-    def get_recent_messages(self) -> list[Message]:
+    def get_recent_messages(self) -> list[TextMessage]:
         return self._history[self._index :]
 
     def raise_error(self) -> None:
@@ -98,7 +98,7 @@ _HISTORY: dict[str, History] = {}
 
 def get_history(
     conversation_id: str,
-    system_prompt: Message,
+    system_prompt: TextMessage,
     max_context_tokens: int,
     recent_messages_target_ratio: float,
     summary_target_ratio: float,

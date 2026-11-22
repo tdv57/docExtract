@@ -3,7 +3,7 @@ from contextlib import aclosing
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.llm import LlmProvider, Message
+from docextract.llm import LlmProvider, TextMessage
 from docextract.llm.types import LlmResponse
 from docextract.models import Done, Error, TextDelta
 from docextract.models.chat_event import ChatEventData, ContextEvent
@@ -12,11 +12,11 @@ from docextract.service.history import History, get_history
 
 
 async def stream_chat(
-    message: Message,
+    message: TextMessage,
     conversation_id: str,
     llm_provider: LlmProvider,
     llm_resume_provider: LlmProvider,
-    system_prompt: Message,
+    system_prompt: TextMessage,
     max_context_tokens: int,
     recent_messages_target_ratio: float,
     summary_target_ratio: float,
@@ -45,24 +45,24 @@ async def stream_chat(
         if assistant_text != "":
             history.apply_round(
                 user_message=message,
-                assistant_message=Message(role="assistant", content=assistant_text),
+                assistant_message=TextMessage(role="assistant", content=assistant_text),
                 n_message_removed=n_message_removed_finally,
                 resume=context.resume,
             )
             for m in context.messages:
                 print(m)
                 print("\n\n")
-            print(Message(role="assistant", content=assistant_text))
+            print(TextMessage(role="assistant", content=assistant_text))
 
     yield Done()
 
 
 async def complete_chat(
-    message: Message,
+    message: TextMessage,
     conversation_id: str,
     llm_provider: LlmProvider,
     llm_resume_provider: LlmProvider,
-    system_prompt: Message,
+    system_prompt: TextMessage,
     max_context_tokens: int,
     recent_messages_target_ratio: float,
     summary_target_ratio: float,
@@ -73,6 +73,6 @@ async def complete_chat(
     context = await prepare_context(history, message, llm_resume_provider)
     assistant_message = await llm_provider.complete(context.messages)
     history.apply_round(
-        message, Message(role="assistant", content=assistant_message.text), context.message_removed, context.resume
+        message, TextMessage(role="assistant", content=assistant_message.text), context.message_removed, context.resume
     )
     return assistant_message

@@ -17,4 +17,13 @@ class JobPostingReply(BaseModel):
     job_posting: JobPosting
 
 
-ToolOutcome = Annotated[JobPostingReply | TextReply, Field(discriminator="type")]
+class ToolErrorReply(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["error"] = "error"
+    llm_error: str
+    user_error: str
+    tool_call_id: str
+    tool_call_name: str
+
+
+ToolOutcome = Annotated[JobPostingReply | TextReply | ToolErrorReply, Field(discriminator="type")]

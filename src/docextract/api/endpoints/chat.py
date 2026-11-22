@@ -8,7 +8,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from docextract.api.dependencies import LlmProviderDep, LlmResumeProviderDep, SettingsDep
 from docextract.api.schemas.chat import ChatRequest
 from docextract.enums.sse_event_enum import SseEventEnum
-from docextract.llm.types import Message
+from docextract.llm.types import TextMessage
 from docextract.mapper.prompts import map_system_prompt
 from docextract.service.chat import stream_chat
 from docextract.service.history import delete_history
@@ -24,7 +24,7 @@ async def chat(
     settings: SettingsDep,
 ) -> AsyncGenerator[ServerSentEvent, Any]:
     system_message = map_system_prompt("assistant_emploi", "v1")
-    user_message = Message(role="user", content=chat_request.message)
+    user_message = TextMessage(role="user", content=chat_request.message)
     async with aclosing(
         stream_chat(
             user_message,

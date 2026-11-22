@@ -1,12 +1,21 @@
-from typing import Literal
+from collections.abc import Sequence
+from typing import Literal, assert_never, cast
 
-from openai.types.chat import ChatCompletion, ChatCompletionFunctionToolParam, ChatCompletionNamedToolChoiceParam
+from openai.types.chat import (
+    ChatCompletion,
+    ChatCompletionAssistantMessageParam,
+    ChatCompletionFunctionToolParam,
+    ChatCompletionMessageFunctionToolCallParam,
+    ChatCompletionMessageParam,
+    ChatCompletionNamedToolChoiceParam,
+    ChatCompletionToolMessageParam,
+)
 from openai.types.shared_params import FunctionDefinition
 
 from docextract.enums.finish_reason_enum import FinishReasonEnum
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.llm.types import LlmResponse, LlmUsage, ToolCall, ToolDefinition
+from docextract.llm.types import LlmResponse, LlmUsage, Message, ToolCall, ToolDefinition
 
 
 def map_chat_completion_to_llm_usage(chat_completion: ChatCompletion) -> LlmUsage | None:
@@ -62,6 +71,14 @@ def map_tool_definition_to_open_ai_tool(tool: ToolDefinition) -> ChatCompletionF
     )
 
 
+def map_tool_call_to_open_ai_tool_call(tool_call: ToolCall) -> ChatCompletionMessageFunctionToolCallParam:
+    return ChatCompletionMessageFunctionToolCallParam(
+        id=tool_call.id,
+        type="function",
+        function={"name": tool_call.name, "arguments": tool_call.arguments},
+    )
+
+
 def map_tool_choice_to_open_ai_tool(
     tool: ToolDefinition | Literal["auto", "required", "none"],
 ) -> ChatCompletionNamedToolChoiceParam | Literal["auto", "required", "none"]:
@@ -71,3 +88,27 @@ def map_tool_choice_to_open_ai_tool(
         if isinstance(tool, ToolDefinition)
         else tool
     )
+
+
+def map_messages_to_open_ai_messages(messages: Sequence[Message]) -> list[ChatCompletionMessageParam]:
+    open_ai_message: list[ChatCompletionMessageParam] = []
+    for message in messages:
+        if message["role"] == "system" or message["role"] == "user" or message["role"] == "assistant":
+            open_ai_message.append(cast(ChatCompletionMessageParam, message))
+        elif message["role"] == "tool":
+            open_ai_message.append(
+                ChatCompletionToolMessageParam(
+                    role="tool", tool_call_id=message["tool_call_id"], content=message["content"]
+                )
+            )
+        elif message["role"] == "assistant_tool_calls":
+            open_ai_message.append(
+                ChatCompletionAssistantMessageParam(
+                    role="assistant",
+                    tool_calls=[map_tool_call_to_open_ai_tool_call(tool_call) for tool_call in message["tool_calls"]],
+                )
+            )
+        else:
+            assert_never(message)
+
+    return open_ai_message

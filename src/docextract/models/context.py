@@ -1,9 +1,9 @@
 from pydantic import BaseModel
 
-from docextract.llm.types import Message
+from docextract.llm.types import TextMessage
 
 
 class ContextResponse(BaseModel):
-    messages: list[Message]
+    messages: list[TextMessage]
     resume: str
     message_removed: int

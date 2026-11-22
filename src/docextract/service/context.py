@@ -13,7 +13,7 @@ on fait une estimation du nombre de token en estimant avec tiktoken
 from docextract.core import get_tokenizer
 from docextract.exceptions import DocExtractError, ErrorCode
 from docextract.llm.provider import LlmProvider
-from docextract.llm.types import Message
+from docextract.llm.types import TextMessage
 from docextract.models.context import ContextResponse
 from docextract.service.history import History
 from docextract.service.resume import resume_messages
@@ -24,7 +24,9 @@ PER_MESSAGE_OVERHEAD = 4
 PREFIX_RESUME_MESSAGE = "Voici le résumé de nos conversations précédentes:\n"
 
 
-async def prepare_context(history: History, user_message: Message, llm_resume_provider: LlmProvider) -> ContextResponse:
+async def prepare_context(
+    history: History, user_message: TextMessage, llm_resume_provider: LlmProvider
+) -> ContextResponse:
     _check_errors_in_history(history, user_message)
     (message_to_remove, message_kept, must_resume_resume) = _check_messages_to_remove(history)
     if not must_resume_resume and len(message_to_remove) == 0:
@@ -53,8 +55,8 @@ async def prepare_context(history: History, user_message: Message, llm_resume_pr
 
 
 def prepare_messages(
-    system_message: Message, resume: str, user_message: Message, message_kept: list[Message]
-) -> list[Message]:
+    system_message: TextMessage, resume: str, user_message: TextMessage, message_kept: list[TextMessage]
+) -> list[TextMessage]:
     resume_message = _prepare_resume_message(resume)
     if resume_message is None:
         return [system_message, *message_kept, user_message]
@@ -63,7 +65,7 @@ def prepare_messages(
 
 async def _get_new_resume(
     must_resume_resume: bool,
-    message_to_remove: list[Message],
+    message_to_remove: list[TextMessage],
     resume: str,
     max_tokens: int,
     llm_resume_provider: LlmProvider,
@@ -84,28 +86,28 @@ async def _get_new_resume(
     return new_resume
 
 
-def _prepare_resume_message(resume: str) -> Message | None:
+def _prepare_resume_message(resume: str) -> TextMessage | None:
     if len(resume) == 0:
         return None
-    return Message(role="user", content=(PREFIX_RESUME_MESSAGE + resume))
+    return TextMessage(role="user", content=(PREFIX_RESUME_MESSAGE + resume))
 
 
-def _token_estimate_heuristic(message: Message) -> int:
+def _token_estimate_heuristic(message: TextMessage) -> int:
     tokenizer = get_tokenizer()
     return len(tokenizer.encode(message["content"], disallowed_special=())) + PER_MESSAGE_OVERHEAD
 
 
-def _token_estimate(messages: list[Message]) -> int:
+def _token_estimate(messages: list[TextMessage]) -> int:
     return sum(_token_estimate_heuristic(m) for m in messages) + REPLY_PRIMING
 
 
-def _check_messages_to_remove(history: History) -> tuple[list[Message], list[Message], bool]:
+def _check_messages_to_remove(history: History) -> tuple[list[TextMessage], list[TextMessage], bool]:
     must_resume_resume = False
     resume = history.get_resume()
     context_limits = history.context_limits
     recent_messages = history.get_recent_messages()
     if len(resume) > 0:
-        n_resume_tokens = _token_estimate_heuristic(Message(role="user", content=resume))
+        n_resume_tokens = _token_estimate_heuristic(TextMessage(role="user", content=resume))
         if n_resume_tokens > context_limits.max_context_tokens * History.RESUME_RATIO:
             must_resume_resume = True
     if _token_estimate(recent_messages) < context_limits.max_context_tokens * History.RECENT_MESSAGES_RATIO:
@@ -123,7 +125,7 @@ def _check_messages_to_remove(history: History) -> tuple[list[Message], list[Mes
     return (message_to_remove, recent_messages, must_resume_resume)
 
 
-def _check_errors_in_history(history: History, user_message: Message) -> None:
+def _check_errors_in_history(history: History, user_message: TextMessage) -> None:
     history.raise_error()
     if user_message["role"] != "user":
         raise DocExtractError(

@@ -2,22 +2,20 @@ import asyncio
 from collections.abc import AsyncGenerator, Sequence
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 from openai import Omit, omit
 from openai.types.chat import (
-    ChatCompletion,
     ChatCompletionFunctionToolParam,
     ChatCompletionMessageParam,
     ChatCompletionToolChoiceOptionParam,
 )
 
-from docextract.core import get_llm_provider, get_tokenizer
+from docextract.core import get_llm_provider
 from docextract.core.llm_client import get_llm_resume_provider
 from docextract.enums.finish_reason_enum import FinishReasonEnum
-from docextract.llm.types import LlmResponse, LlmUsage, Message, ToolCall, ToolChoice, ToolDefinition
+from docextract.llm.types import LlmResponse, LlmUsage, Message, TextMessage, ToolCall, ToolChoice, ToolDefinition
 from docextract.main import app
-from docextract.service.context import PER_MESSAGE_OVERHEAD
 
 
 def make_chunck(text: str | None):
@@ -104,6 +102,7 @@ class FakeProvider:
         self,
         tokens: list[str],
         finish_reason: FinishReasonEnum = FinishReasonEnum.stop,
+        mock_return_complete: list[LlmResponse] | None = None,
         tool_calls: list[ToolCall] | None = None,
         error: Exception | None = None,
         error_after: int | None = None,
@@ -118,10 +117,13 @@ class FakeProvider:
         self.closed = False
         self.client_closed = False
         self.finish_reason = finish_reason
+        self.mock_return_complete = mock_return_complete
 
-    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncGenerator[str, None]:
+    async def stream(self, messages: Sequence[TextMessage], temperature: float = 0) -> AsyncGenerator[str, None]:
         self.calls.append(
-            CompleteProviderCall(messages=cast(list[Message], messages), tool_definitions=[], tool_choice=None)
+            CompleteProviderCall(
+                messages=cast(list[TextMessage], list(messages)), tool_definitions=[], tool_choice=None
+            )
         )
         try:
             for i, token in enumerate(self.tokens):
@@ -144,11 +146,16 @@ class FakeProvider:
     ) -> LlmResponse:
         self.calls.append(
             CompleteProviderCall(
-                messages=cast(list[Message], messages), tool_choice=tool_choice, tool_definitions=list(tools)
+                messages=cast(list[Message], list(messages)), tool_choice=tool_choice, tool_definitions=list(tools)
             )
         )
         if self.error:
             raise self.error
+        if self.mock_return_complete is not None:
+            if len(self.mock_return_complete) == 0:
+                raise ValueError("Il n'y a plus de valeur de retour dans le Fake provider pour complete")
+            response, self.mock_return_complete = self.mock_return_complete[0], self.mock_return_complete[1:]
+            return response
         return LlmResponse(
             text="".join(self.tokens),
             model="mymodel",
@@ -169,36 +176,3 @@ class FakeProvider:
 def use_fake_llm_provider(fake_provider: FakeProvider, fake_resume_provider: FakeProvider) -> None:
     app.dependency_overrides[get_llm_provider] = lambda: fake_provider
     app.dependency_overrides[get_llm_resume_provider] = lambda: fake_resume_provider
-
-
-def get_message_with_n_tokens(n_tokens: int, role: Literal["system", "user", "assistant"], tag: str = ""):
-    tokenizer = get_tokenizer()
-    token_id = tokenizer.encode_single_token(" a")
-    tag_encoded = tokenizer.encode(tag, disallowed_special=())
-    if len(tag_encoded) > n_tokens - PER_MESSAGE_OVERHEAD:
-        raise ValueError("Le nombre de tokens produit par le tag est plus grand que le nombre de tokens demandé")
-    tag_encoded_len = len(tag_encoded)
-    text_tokenized = tag_encoded + ([token_id] * (n_tokens - tag_encoded_len - PER_MESSAGE_OVERHEAD))
-    text = tokenizer.decode(text_tokenized)
-    assert len(tokenizer.encode(text, disallowed_special=())) == n_tokens - PER_MESSAGE_OVERHEAD, (
-        f"le texte ne se re-tokenise pas en {n_tokens} tokens mais en {len(tokenizer.encode(text))}"
-    )
-    return Message(role=role, content=text)
-
-
-def make_chat_completion(*, finish_reason: str, tool_calls: list[dict[Any, Any]] | None) -> ChatCompletion:
-    return ChatCompletion.model_validate(
-        {
-            "id": "chatcmpl-1",
-            "object": "chat.completion",
-            "created": 0,
-            "model": "test-model",
-            "choices": [
-                {
-                    "index": 0,
-                    "finish_reason": finish_reason,
-                    "message": {"role": "assistant", "content": None, "tool_calls": tool_calls},
-                }
-            ],
-        }
-    )

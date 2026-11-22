@@ -18,6 +18,7 @@ def fake_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[Any, 
     monkeypatch.setenv("LLM__MAX_CONTEXT_TOKENS", "10000")
     monkeypatch.setenv("LLM__RECENT_MESSAGES_TARGET_RATIO", "0.6")
     monkeypatch.setenv("LLM__SUMMARY_TARGET_RATIO", "0.3")
+    monkeypatch.setenv("LOGGING__LOG_LEVEL", "INFO")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

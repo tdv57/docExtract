@@ -7,10 +7,10 @@ from docextract.enums.finish_reason_enum import FinishReasonEnum
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
 from docextract.llm.openai_provider import OpenAIProvider
-from docextract.llm.types import Message, ToolCall, ToolDefinition
-from docextract.mapper.llm import map_tool_definition_to_open_ai_tool
+from docextract.llm.types import TextMessage, ToolCall, ToolDefinition
+from docextract.mapper.llm.open_ai import map_tool_definition_to_open_ai_tool
 
-MESSAGES: list[Message] = [Message(role="system", content="x")]
+MESSAGES: list[TextMessage] = [TextMessage(role="system", content="x")]
 
 
 async def test_stream_skips_empty_chunk_and_yield_text():

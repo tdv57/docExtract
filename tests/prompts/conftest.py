@@ -8,7 +8,7 @@ from docextract.core import get_llm_provider
 from docextract.core.config.settings import get_settings
 from docextract.core.llm_client import get_llm_client, get_llm_resume_provider
 from docextract.llm.provider import LlmProvider
-from docextract.llm.types import LlmResponse, Message, ToolChoice, ToolDefinition
+from docextract.llm.types import LlmResponse, Message, TextMessage, ToolChoice, ToolDefinition
 
 
 @pytest.fixture(autouse=True)
@@ -56,7 +56,7 @@ class SpyLlmProvider:
         self.responses.append(response)
         return response
 
-    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncGenerator[str, None]:
+    async def stream(self, messages: Sequence[TextMessage], temperature: float = 0) -> AsyncGenerator[str, None]:
         async for token in self._inner.stream(messages, temperature=temperature):
             yield token
 

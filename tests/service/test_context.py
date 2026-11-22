@@ -1,9 +1,10 @@
 import pytest
-from tests.fake_llm import FakeProvider, get_message_with_n_tokens
+from tests.fake_llm import FakeProvider
+from tests.llm_helper import get_message_with_n_tokens
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.llm.types import Message
+from docextract.llm.types import TextMessage
 from docextract.service.context import PREFIX_RESUME_MESSAGE, _token_estimate, prepare_context, prepare_messages
 from docextract.service.history import History
 from docextract.service.resume import NO_RESUME
@@ -140,7 +141,7 @@ def test_prepare_messages_give_good_order(system_message, user_message, user_mes
         history.get_system_message(), history.get_resume(), user_message_2, history.get_recent_messages()
     ) == [
         history.get_system_message(),
-        Message(role="user", content=(PREFIX_RESUME_MESSAGE + "resume")),
+        TextMessage(role="user", content=(PREFIX_RESUME_MESSAGE + "resume")),
         *history.get_recent_messages(),
         user_message_2,
     ]

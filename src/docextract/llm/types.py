@@ -1,14 +1,10 @@
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal, TypedDict
 
 from pydantic import BaseModel
 
 from docextract.enums.finish_reason_enum import FinishReasonEnum
-
-
-class Message(TypedDict):
-    role: Literal["system", "user", "assistant"]
-    content: str
 
 
 @dataclass(frozen=True)
@@ -26,6 +22,25 @@ class ToolDefinition:
 
 
 ToolChoice = Literal["auto", "none", "required"] | ToolDefinition
+
+
+class TextMessage(TypedDict):
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+
+class AssistantToolCallMessage(TypedDict):
+    role: Literal["assistant_tool_calls"]
+    tool_calls: Sequence[ToolCall]
+
+
+class ToolMessage(TypedDict):
+    role: Literal["tool"]
+    content: str
+    tool_call_id: str
+
+
+Message = TextMessage | ToolMessage | AssistantToolCallMessage
 
 
 @dataclass(frozen=True)

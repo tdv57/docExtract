@@ -24,3 +24,6 @@ class LlmSettings(BaseModel):
         default=0.3,
     )
     encoding_name: str = "o200k_base"
+    max_tool_attempt: int = Field(
+        description="""Nombre de tour maximum pour corriger des erreurs dans l'appel d'outil""", ge=1, default=2
+    )
