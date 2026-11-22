@@ -3,13 +3,15 @@ Doit préparer le texte à résumer et faire l'appel au llm avec le system promp
 """
 
 from docextract.llm.provider import LlmProvider
-from docextract.llm.types import Message
+from docextract.llm.types import TextMessage
 from docextract.mapper import map_system_prompt
 
 NO_RESUME = "Aucun contenu à résumer"
 
 
-async def resume_messages(message_to_resume: list[Message], max_tokens: int, llm_resume_provider: LlmProvider) -> str:
+async def resume_messages(
+    message_to_resume: list[TextMessage], max_tokens: int, llm_resume_provider: LlmProvider
+) -> str:
     if len(message_to_resume) == 0:
         return ""
     else:

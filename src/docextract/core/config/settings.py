@@ -4,12 +4,14 @@ from pydantic import ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from docextract.core.config.llm_settings import LlmSettings
+from docextract.core.config.logging_settings import LoggingSettings
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_nested_delimiter="__", extra="ignore")
 
     llm: LlmSettings
+    logging: LoggingSettings = LoggingSettings()
 
 
 def _format_validation_error(validation_error: ValidationError) -> str:

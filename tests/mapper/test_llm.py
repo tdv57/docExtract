@@ -1,9 +1,9 @@
 import pytest
-from tests.fake_llm import make_chat_completion
+from tests.llm_helper import make_chat_completion
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.mapper.llm import map_chat_completion_to_tool_calls
+from docextract.mapper.llm.open_ai import map_chat_completion_to_tool_calls
 
 
 def test_map_chat_completion_to_tool_calls_is_empty_raise_error():

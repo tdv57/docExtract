@@ -1,5 +1,6 @@
 import pytest
-from tests.fake_llm import FakeProvider, get_message_with_n_tokens
+from tests.fake_llm import FakeProvider
+from tests.llm_helper import get_message_with_n_tokens
 
 from docextract.service.context import prepare_context, prepare_messages
 from docextract.service.history import _HISTORY, History, delete_history

@@ -5,14 +5,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import TypeAdapter, ValidationError
-from tests.fake_llm import FakeProvider, get_message_with_n_tokens, use_fake_llm_provider
+from tests.fake_llm import FakeProvider, use_fake_llm_provider
+from tests.llm_helper import get_message_with_n_tokens
 
 from docextract.api.schemas.chat import ChatRequest
 from docextract.core.config.settings import get_settings
 from docextract.enums.sse_event_enum import SseEventEnum
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.llm.types import Message
+from docextract.llm.types import TextMessage
 from docextract.service.context import PREFIX_RESUME_MESSAGE
 from docextract.service.history import _HISTORY, History
 
@@ -201,7 +202,7 @@ def test_error_event_requires_message():
 
 
 def test_delete_chat_return_204_and_empty_body(client: TestClient):
-    _HISTORY["c1"] = History("c1", Message(role="system", content="system"), 1000, 0.6, 0.3)
+    _HISTORY["c1"] = History("c1", TextMessage(role="system", content="system"), 1000, 0.6, 0.3)
     _HISTORY["c1"].apply_round(
         get_message_with_n_tokens(role="user", n_tokens=20, tag="u1"),
         get_message_with_n_tokens(role="assistant", n_tokens=20, tag="a1"),

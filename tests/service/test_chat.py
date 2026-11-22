@@ -2,11 +2,12 @@ import asyncio
 from collections.abc import Generator
 
 import pytest
-from tests.fake_llm import FakeProvider, get_message_with_n_tokens
+from tests.fake_llm import FakeProvider
+from tests.llm_helper import get_message_with_n_tokens
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.llm.types import Message
+from docextract.llm.types import TextMessage
 from docextract.models.chat_event import ContextEvent, Done, Error, TextDelta
 from docextract.service.chat import stream_chat
 from docextract.service.context import prepare_messages
@@ -36,11 +37,11 @@ async def test_stream_chat_error_mid_stream():
     message_1 = [
         t
         async for t in stream_chat(
-            Message(role="user", content="Salut"),
+            TextMessage(role="user", content="Salut"),
             "c1",
             provider,
             resume_provider,
-            Message(role="system", content="system"),
+            TextMessage(role="system", content="system"),
             1000,
             0.6,
             0.3,
@@ -49,11 +50,11 @@ async def test_stream_chat_error_mid_stream():
     message_2 = [
         t
         async for t in stream_chat(
-            Message(role="user", content="ça va?"),
+            TextMessage(role="user", content="ça va?"),
             "c1",
             provider,
             resume_provider,
-            Message(role="system", content="system"),
+            TextMessage(role="system", content="system"),
             1000,
             0.6,
             0.3,
@@ -64,19 +65,19 @@ async def test_stream_chat_error_mid_stream():
 
     assert message_2 == [TextDelta(text="Bon"), Error(message="boom")]
 
-    assert _HISTORY["c1"] == History("c1", Message(role="system", content="system"), 1000, 0.6, 0.3).apply_round(
-        Message(role="user", content="Salut"), Message(role="assistant", content="Bon"), 0, ""
-    ).apply_round(Message(role="user", content="ça va?"), Message(role="assistant", content="Bon"), 0, "")
+    assert _HISTORY["c1"] == History("c1", TextMessage(role="system", content="system"), 1000, 0.6, 0.3).apply_round(
+        TextMessage(role="user", content="Salut"), TextMessage(role="assistant", content="Bon"), 0, ""
+    ).apply_round(TextMessage(role="user", content="ça va?"), TextMessage(role="assistant", content="Bon"), 0, "")
 
     assert provider.calls[0].messages == [
-        Message(role="system", content="system"),
-        Message(role="user", content="Salut"),
+        TextMessage(role="system", content="system"),
+        TextMessage(role="user", content="Salut"),
     ]
     assert provider.calls[1].messages == [
-        Message(role="system", content="system"),
-        Message(role="user", content="Salut"),
-        Message(role="assistant", content="Bon"),
-        Message(role="user", content="ça va?"),
+        TextMessage(role="system", content="system"),
+        TextMessage(role="user", content="Salut"),
+        TextMessage(role="assistant", content="Bon"),
+        TextMessage(role="user", content="ça va?"),
     ]
 
 
@@ -84,11 +85,11 @@ async def test_interruption_closes_provider():
     provider = FakeProvider(["Bon", "jour"], gate=asyncio.Event())
     resume_provider = FakeProvider(["Res", "umé"])
     sse = stream_chat(
-        Message(role="user", content="Salut"),
+        TextMessage(role="user", content="Salut"),
         "c1",
         provider,
         resume_provider,
-        Message(role="system", content="system"),
+        TextMessage(role="system", content="system"),
         1000,
         0.6,
         0.3,
@@ -98,8 +99,8 @@ async def test_interruption_closes_provider():
     assert not provider.closed
     await sse.aclose()
     assert provider.closed
-    expected = History("c1", Message(role="system", content="system"), 1000, 0.6, 0.3).apply_round(
-        Message(role="user", content="Salut"), Message(role="assistant", content="Bon"), 0, ""
+    expected = History("c1", TextMessage(role="system", content="system"), 1000, 0.6, 0.3).apply_round(
+        TextMessage(role="user", content="Salut"), TextMessage(role="assistant", content="Bon"), 0, ""
     )
     assert _HISTORY["c1"] == expected
 
