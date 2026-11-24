@@ -14,7 +14,6 @@ from docextract.enums.sse_event_enum import SseEventEnum
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
 from docextract.llm.types import TextMessage
-from docextract.service.context import PREFIX_RESUME_MESSAGE
 from docextract.service.history import _HISTORY, History
 
 
@@ -133,11 +132,11 @@ def test_resume_used_and_saved(client: TestClient):
     third_call = fake.calls[2].messages
 
     assert [m["role"] for m in second_call] == ["system", "user", "user"]
-    assert second_call[1]["content"] == PREFIX_RESUME_MESSAGE + "Résumé"
+    assert second_call[1]["content"] == "Résumé"
     assert second_call[2]["content"] == "Et toi ?"
 
     assert [m["role"] for m in third_call] == ["system", "user", "user"]
-    assert third_call[1]["content"] == PREFIX_RESUME_MESSAGE + "Résumé\nRésumé"
+    assert third_call[1]["content"] == "Résumé\nRésumé"
     assert third_call[2]["content"] == "Et toi ?"
 
 
