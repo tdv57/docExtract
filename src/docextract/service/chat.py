@@ -1,14 +1,17 @@
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
+from typing import Any
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
 from docextract.llm import LlmProvider, TextMessage
-from docextract.llm.types import LlmResponse
 from docextract.models import Done, Error, TextDelta
+from docextract.models.agent import TextReply, ToolSuccessReply
 from docextract.models.chat_event import ChatEventData, ContextEvent
+from docextract.service.agent import run_agent_turn
 from docextract.service.context import prepare_context
 from docextract.service.history import History, get_history
+from docextract.tools.tool_registry import TOOL_REGISTRY
 
 
 async def stream_chat(
@@ -24,7 +27,7 @@ async def stream_chat(
 
     assistant_text = ""
     history: History = get_history(
-        conversation_id, system_prompt, max_context_tokens, recent_messages_target_ratio, summary_target_ratio
+        conversation_id, system_prompt, [], max_context_tokens, recent_messages_target_ratio, summary_target_ratio
     )
     n_message_removed_finally = 0
     try:
@@ -66,13 +69,19 @@ async def complete_chat(
     max_context_tokens: int,
     recent_messages_target_ratio: float,
     summary_target_ratio: float,
-) -> LlmResponse:
+    max_agent_iterations: int,
+) -> list[ToolSuccessReply[Any] | TextReply]:
     history: History = get_history(
-        conversation_id, system_prompt, max_context_tokens, recent_messages_target_ratio, summary_target_ratio
+        conversation_id,
+        system_prompt,
+        TOOL_REGISTRY,
+        max_context_tokens,
+        recent_messages_target_ratio,
+        summary_target_ratio,
     )
     context = await prepare_context(history, message, llm_resume_provider)
-    assistant_message = await llm_provider.complete(context.messages)
-    history.apply_round(
-        message, TextMessage(role="assistant", content=assistant_message.text), context.message_removed, context.resume
+    (tool_outcomes, assistant_messages) = await run_agent_turn(
+        context.messages, history.get_registry(), llm_provider, max_agent_iterations
     )
-    return assistant_message
+    history.apply_turn(message, assistant_messages, context.message_removed, context.resume)
+    return tool_outcomes

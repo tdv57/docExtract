@@ -6,7 +6,7 @@ from openai.types.chat import ChatCompletion, ChatCompletionChunk
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.llm.types import LlmResponse, Message, TextMessage, ToolChoice, ToolDefinition
+from docextract.llm.types import LlmResponse, Message, ToolChoice, ToolDefinition
 from docextract.mapper.llm.open_ai import (
     map_chat_completion_to_llm_response,
     map_messages_to_open_ai_messages,
@@ -20,7 +20,7 @@ class OpenAIProvider:
         self._client = llm_client
         self._model = model
 
-    async def stream(self, messages: Sequence[TextMessage], temperature: float = 0) -> AsyncGenerator[str, None]:
+    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncGenerator[str, None]:
         try:
             chunks: AsyncStream[ChatCompletionChunk] = await self._client.chat.completions.create(
                 model=self._model,

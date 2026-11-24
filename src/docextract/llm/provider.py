@@ -1,11 +1,11 @@
 from collections.abc import AsyncGenerator, Sequence
 from typing import Protocol
 
-from docextract.llm.types import LlmResponse, Message, TextMessage, ToolChoice, ToolDefinition
+from docextract.llm.types import LlmResponse, Message, ToolChoice, ToolDefinition
 
 
 class LlmProvider(Protocol):
-    def stream(self, messages: Sequence[TextMessage], temperature: float = 0) -> AsyncGenerator[str, None]: ...
+    def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncGenerator[str, None]: ...
 
     async def complete(
         self,

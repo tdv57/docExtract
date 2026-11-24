@@ -1,11 +1,12 @@
 import ast
+import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from docextract.llm.provider import LlmProvider
-from docextract.llm.types import LlmResponse, TextMessage
+from docextract.llm.types import AssistantToolCallMessage, LlmResponse, Message, TextMessage, ToolCall, ToolMessage
 from docextract.prompts import load_prompt
 
 pytestmark = pytest.mark.llm
@@ -48,14 +49,43 @@ async def test_empty(llm_resume_provider: LlmProvider):
     )
 
 
+async def test_tool_calling(llm_resume_provider: LlmProvider):
+    await _get_llm_response(
+        llm_resume_provider,
+        "tool_calling.txt",
+        "Le résumé doit résumer du tool calling",
+    )
+
+
 async def _get_llm_response(llm_resume_provider: LlmProvider, filename: str, explanation: str):
-    system_prompt = load_prompt("assistant_resume", "v1", max_tokens=str(int(10_000 * 0.2)))
+    system_prompt = load_prompt("assistant_resume", "v2", max_tokens=str(int(10_000 * 0.2)))
     system_message: TextMessage = TextMessage(role="system", content=system_prompt)
     path = PROMPTS_TEST_DIR / filename
     messages_raw = _load_messages(path)
-    messages = [system_message]
+    messages: list[Message] = [system_message]
+
     for m in messages_raw:
-        messages.append(TextMessage(role=m["role"], content=m["content"]))
+        role = m["role"]
+        if role in ("user", "assistant", "system"):
+            messages.append(TextMessage(role=role, content=m["content"]))
+        elif role == "tool":
+            messages.append(ToolMessage(role=role, content=m["content"], tool_call_id=m["tool_call_id"]))
+        elif role == "assistant_tool_calls":
+            tool_calls = [
+                ToolCall(
+                    id=tc["id"],
+                    name=tc["name"],
+                    # arguments est un str dans ton dataclass : on sérialise si le fichier contient un dict
+                    arguments=tc["arguments"]
+                    if isinstance(tc["arguments"], str)
+                    else json.dumps(tc["arguments"], ensure_ascii=False),
+                )
+                for tc in m["tool_calls"]
+            ]
+            messages.append(AssistantToolCallMessage(role=role, tool_calls=tool_calls))
+        else:
+            raise ValueError(f"Rôle inconnu : {role!r}")
+
     response: LlmResponse = await llm_resume_provider.complete(messages)
     print(f"\n{explanation}\n")
     print(response)

@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 from tests.prompts.conftest import SpyLlmProvider
@@ -6,9 +7,11 @@ from tests.prompts.conftest import SpyLlmProvider
 from docextract.core.config.settings import get_settings
 from docextract.llm.provider import LlmProvider
 from docextract.llm.types import LlmResponse, TextMessage
-from docextract.models.extract import JobPostingReply, TextReply, ToolOutcome
+from docextract.models.agent import JobPostingReply, TextReply
 from docextract.prompts import load_prompt
-from docextract.service.extraction import extract
+from docextract.service.agent import run_agent_turn
+from docextract.tools.tool_registry import TOOL_REGISTRY
+from docextract.tools.types import Tool
 
 pytestmark = pytest.mark.llm
 PROMPTS_TEST_DIR = Path(__file__).parent / "user_prompts"
@@ -20,7 +23,7 @@ def _read_path(path: Path) -> str:
 
 @pytest.fixture
 def max_loop_attempt():
-    return get_settings().llm.max_tool_attempt
+    return get_settings().llm.max_agent_iterations
 
 
 @pytest.mark.llm
@@ -122,10 +125,11 @@ class TestAssitantEmploiV2:
         prompt = _read_path(path)
         messages: list[TextMessage] = [system_message, TextMessage(role="user", content=prompt)]
         spy_llm_provider = SpyLlmProvider(llm_provider)
-        response: list[ToolOutcome] = await extract(messages, spy_llm_provider, max_loop_attempt)
+        tool_registry: dict[str, Tool[Any]] = {tool.tool_definition.name: tool for tool in TOOL_REGISTRY}
+        (tool_outcome, _) = await run_agent_turn(messages, tool_registry, spy_llm_provider, max_loop_attempt)
         print(f"\n{explanation}\n")
         print(spy_llm_provider.responses[0].usage)
         print(spy_llm_provider.responses[0].finish_reason)
         print("\nresponse\n")
-        print(response)
-        return response
+        print(tool_outcome)
+        return tool_outcome

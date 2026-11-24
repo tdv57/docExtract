@@ -202,7 +202,7 @@ def test_error_event_requires_message():
 
 
 def test_delete_chat_return_204_and_empty_body(client: TestClient):
-    _HISTORY["c1"] = History("c1", TextMessage(role="system", content="system"), 1000, 0.6, 0.3)
+    _HISTORY["c1"] = History("c1", TextMessage(role="system", content="system"), [], 1000, 0.6, 0.3)
     _HISTORY["c1"].apply_round(
         get_message_with_n_tokens(role="user", n_tokens=20, tag="u1"),
         get_message_with_n_tokens(role="assistant", n_tokens=20, tag="a1"),

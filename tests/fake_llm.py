@@ -119,7 +119,7 @@ class FakeProvider:
         self.finish_reason = finish_reason
         self.mock_return_complete = mock_return_complete
 
-    async def stream(self, messages: Sequence[TextMessage], temperature: float = 0) -> AsyncGenerator[str, None]:
+    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncGenerator[str, None]:
         self.calls.append(
             CompleteProviderCall(
                 messages=cast(list[TextMessage], list(messages)), tool_definitions=[], tool_choice=None

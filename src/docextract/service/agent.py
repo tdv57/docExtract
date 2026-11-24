@@ -3,31 +3,36 @@ from collections.abc import Sequence
 from typing import Any
 
 from docextract.exceptions.doc_extract_error import DocExtractError
+from docextract.exceptions.error_code import ErrorCode
 from docextract.llm.provider import LlmProvider
-from docextract.llm.types import AssistantToolCallMessage, Message, ToolCall, ToolMessage
-from docextract.models.extract import JobPostingReply, TextReply, ToolErrorReply, ToolOutcome
-from docextract.tools.extract_job_posting import EXTRACT_JOB_POSTING_TOOL_DEFINITION, extract_job_posting
+from docextract.llm.types import AssistantToolCallMessage, Message, TextMessage, ToolCall, ToolMessage
+from docextract.models.agent import TextReply, ToolErrorReply, ToolSuccessReply
+from docextract.tools.types import Tool
 
 logger = logging.getLogger(__name__)
 
 
-async def extract(messages: Sequence[Message], llm_provider: LlmProvider, max_tool_attempt: int) -> list[ToolOutcome]:
-    tools = [EXTRACT_JOB_POSTING_TOOL_DEFINITION]
-    tools_map = {EXTRACT_JOB_POSTING_TOOL_DEFINITION.name: extract_job_posting}
-    tool_success: list[ToolOutcome] = []
+async def run_agent_turn(
+    messages: Sequence[Message],
+    tool_registry: dict[str, Tool[Any]],
+    llm_provider: LlmProvider,
+    max_agent_iterations: int,
+) -> tuple[list[ToolSuccessReply[Any] | TextReply], list[Message]]:
+    tools = [tool.tool_definition for tool in tool_registry.values()]
+    tool_success: list[ToolSuccessReply[Any]] = []
     tool_error: list[ToolErrorReply] = []
-    messages_for_extract = list(messages)
-    for attempt in range(1, max_tool_attempt + 1):
-        assistant_response = await llm_provider.complete(messages_for_extract, tools=tools, tool_choice="auto")
+    new_messages: list[Message] = []
+    for attempt in range(1, max_agent_iterations):
+        assistant_response = await llm_provider.complete([*messages, *new_messages], tools=tools, tool_choice="auto")
         if not assistant_response.tool_calls:
-            return _finalize(tool_success, tool_error, attempt, assistant_response.text)
+            return _finalize(tool_success, tool_error, attempt, new_messages, assistant_response.text)
         tool_error = []
-        messages_for_extract.append(
+        new_messages.append(
             AssistantToolCallMessage(role="assistant_tool_calls", tool_calls=assistant_response.tool_calls)
         )
         for tool_call in assistant_response.tool_calls:
-            tool_outcome, tool_message = _run_tool_call(tool_call, tools_map)
-            messages_for_extract.append(tool_message)
+            tool_outcome, tool_message = _run_tool_call(tool_call, tool_registry)
+            new_messages.append(tool_message)
             if tool_outcome in tool_success:
                 logger.warning(
                     "ToolCalling already called, tool_call_id: %s tool_call_name: %s attempt number: %d",
@@ -40,16 +45,17 @@ async def extract(messages: Sequence[Message], llm_provider: LlmProvider, max_to
                 tool_error.append(tool_outcome)
             else:
                 tool_success.append(tool_outcome)
-        if len(tool_error) == 0:
-            return _finalize(tool_success, tool_error, attempt, assistant_response.text)
-    return _finalize(tool_success, tool_error, max_tool_attempt, "")
+    assistant_response = await llm_provider.complete([*messages, *new_messages], tools=tools, tool_choice="none")
+    return _finalize(tool_success, tool_error, max_agent_iterations, new_messages, assistant_response.text)
 
 
-def _run_tool_call(tool_call: ToolCall, tools_map: dict[str, Any]) -> tuple[ToolOutcome, ToolMessage]:
-    func = tools_map.get(tool_call.name)
-    if func is None:
+def _run_tool_call(
+    tool_call: ToolCall, tool_registry: dict[str, Tool[Any]]
+) -> tuple[ToolSuccessReply[Any] | ToolErrorReply, ToolMessage]:
+    tool = tool_registry.get(tool_call.name)
+    if tool is None:
         error_message = "Un tool call avec un nom inconnu a été appelé. Tu dois corriger ce tool call."
-        tool_outcome: ToolOutcome = ToolErrorReply(
+        tool_outcome: ToolSuccessReply[Any] | ToolErrorReply = ToolErrorReply(
             llm_error=error_message,
             user_error="Une erreur est survenue lors du traitement de votre demande. Veuillez réessayer.",
             tool_call_id=tool_call.id,
@@ -68,12 +74,13 @@ def _run_tool_call(tool_call: ToolCall, tools_map: dict[str, Any]) -> tuple[Tool
         )
         return tool_outcome, tool_message
     try:
+        func = tool.func
         tool_res = func(tool_call.arguments)
-        tool_outcome = JobPostingReply(job_posting=tool_res)
+        tool_outcome = tool.tool_reply(content=tool_res)
         tool_message = ToolMessage(
             role="tool",
             tool_call_id=tool_call.id,
-            content="Ce tool call a réussi, pas la peine de rééxécuter cet outil",
+            content=f"Ce tool call a réussi, pas la peine de rééxécuter cet outil, {tool_outcome.model_dump_json()}",
         )
         return tool_outcome, tool_message
     except DocExtractError as e:
@@ -99,8 +106,12 @@ def _run_tool_call(tool_call: ToolCall, tools_map: dict[str, Any]) -> tuple[Tool
 
 
 def _finalize(
-    tool_success: list[ToolOutcome], tool_error: list[ToolErrorReply], number_attempt: int, llm_response_text: str
-) -> list[ToolOutcome]:
+    tool_success: list[ToolSuccessReply[Any]],
+    tool_error: list[ToolErrorReply],
+    number_attempt: int,
+    messages_for_turn: list[Message],
+    llm_response_text: str,
+) -> tuple[list[ToolSuccessReply[Any] | TextReply], list[Message]]:
     if len(tool_error) > 0:
         details = "\n".join(
             f"tool_call_id={e.tool_call_id} name={e.tool_call_name} error={e.llm_error}" for e in tool_error
@@ -113,6 +124,10 @@ def _finalize(
         )
     else:
         logger.info("Tool calls succeeded after %d attempts and %d tool outcomes", number_attempt, len(tool_success))
+    if llm_response_text.strip() == "" and (len(tool_error) > 0 or len(tool_success) == 0):
+        raise DocExtractError(ErrorCode.LLM_ERROR, "Une erreur est intervenue lors de la réponse de l'assistant")
+    replies: list[ToolSuccessReply[Any] | TextReply] = [*tool_success]
     if llm_response_text.strip() != "":
-        return [*tool_success, *tool_error, TextReply(type="text", reply=llm_response_text)]
-    return [*tool_success, *tool_error]
+        messages_for_turn.append(TextMessage(role="assistant", content=llm_response_text))
+        replies.append(TextReply(reply=llm_response_text))
+    return (replies, messages_for_turn)
