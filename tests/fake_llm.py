@@ -14,6 +14,7 @@ from openai.types.chat import (
 from docextract.core import get_llm_provider
 from docextract.core.llm_client import get_llm_resume_provider
 from docextract.enums.finish_reason_enum import FinishReasonEnum
+from docextract.llm.provider import LlmProvider
 from docextract.llm.types import LlmResponse, LlmUsage, Message, TextMessage, ToolCall, ToolChoice, ToolDefinition
 from docextract.main import app
 
@@ -176,3 +177,33 @@ class FakeProvider:
 def use_fake_llm_provider(fake_provider: FakeProvider, fake_resume_provider: FakeProvider) -> None:
     app.dependency_overrides[get_llm_provider] = lambda: fake_provider
     app.dependency_overrides[get_llm_resume_provider] = lambda: fake_resume_provider
+
+
+class SpyLlmProvider:
+    def __init__(self, inner: LlmProvider) -> None:
+        self._inner = inner
+        self.responses: list[LlmResponse] = []
+        self.calls: list[CompleteProviderCall] = []
+
+    async def complete(
+        self,
+        messages: Sequence[Message],
+        temperature: float = 0,
+        tools: Sequence[ToolDefinition] = (),
+        tool_choice: ToolChoice = "auto",
+    ) -> LlmResponse:
+        response = await self._inner.complete(messages, temperature=temperature, tools=tools, tool_choice=tool_choice)
+        self.responses.append(response)
+        self.calls.append(
+            CompleteProviderCall(
+                messages=cast(list[Message], list(messages)), tool_choice=tool_choice, tool_definitions=list(tools)
+            )
+        )
+        return response
+
+    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncGenerator[str, None]:
+        async for token in self._inner.stream(messages, temperature=temperature):
+            yield token
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()

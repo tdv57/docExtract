@@ -7,7 +7,7 @@ from docextract.exceptions.error_code import ErrorCode
 from docextract.llm.types import TextMessage, ToolDefinition
 from docextract.models.agent import JobPostingReply
 from docextract.models.job_posting import JobPosting
-from docextract.service.context import PREFIX_RESUME_MESSAGE, _token_estimate, prepare_context, prepare_messages
+from docextract.service.context import _token_estimate, prepare_context, prepare_messages
 from docextract.service.history import History
 from docextract.service.resume import NO_RESUME
 from docextract.tools.extract_job_posting import extract_job_posting
@@ -165,7 +165,7 @@ def test_prepare_messages_give_good_order(system_message, user_message, user_mes
         history.get_system_message(), history.get_resume(), user_message_2, history.get_recent_messages()
     ) == [
         history.get_system_message(),
-        TextMessage(role="user", content=(PREFIX_RESUME_MESSAGE + "resume")),
+        TextMessage(role="user", content=("resume")),
         *history.get_recent_messages(),
         user_message_2,
     ]

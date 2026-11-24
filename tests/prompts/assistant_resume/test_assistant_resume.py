@@ -4,10 +4,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.fake_llm import SpyLlmProvider
 
 from docextract.llm.provider import LlmProvider
-from docextract.llm.types import AssistantToolCallMessage, LlmResponse, Message, TextMessage, ToolCall, ToolMessage
-from docextract.prompts import load_prompt
+from docextract.llm.types import AssistantToolCallMessage, Message, TextMessage, ToolCall, ToolMessage
+from docextract.service.resume import resume_messages
 
 pytestmark = pytest.mark.llm
 PROMPTS_TEST_DIR = Path(__file__).parent / "user_prompts"
@@ -57,12 +58,10 @@ async def test_tool_calling(llm_resume_provider: LlmProvider):
     )
 
 
-async def _get_llm_response(llm_resume_provider: LlmProvider, filename: str, explanation: str):
-    system_prompt = load_prompt("assistant_resume", "v2", max_tokens=str(int(10_000 * 0.2)))
-    system_message: TextMessage = TextMessage(role="system", content=system_prompt)
+async def _get_llm_response(llm_resume_provider: LlmProvider, filename: str, goal: str):
     path = PROMPTS_TEST_DIR / filename
     messages_raw = _load_messages(path)
-    messages: list[Message] = [system_message]
+    messages: list[Message] = []
 
     for m in messages_raw:
         role = m["role"]
@@ -86,9 +85,11 @@ async def _get_llm_response(llm_resume_provider: LlmProvider, filename: str, exp
         else:
             raise ValueError(f"Rôle inconnu : {role!r}")
 
-    response: LlmResponse = await llm_resume_provider.complete(messages)
-    print(f"\n{explanation}\n")
-    print(response)
+    spy: SpyLlmProvider = SpyLlmProvider(llm_resume_provider)
+    await resume_messages(None, messages, 10_000, spy)
+    print(f"\n#####   BUT DU TEST   #####\n\n{goal}\n")
+    print("\n#####   EXPLICATION   #####\n")
+    print(spy.responses[0])
 
 
 def _load_messages(path) -> list[dict[Any, Any]]:

@@ -27,7 +27,6 @@ from docextract.service.resume import resume_messages
 REPLY_PRIMING = 3
 CHARS_PER_TOKEN = 4
 PER_MESSAGE_OVERHEAD = 4
-PREFIX_RESUME_MESSAGE = "Voici le résumé de nos conversations précédentes:\n"
 
 
 async def prepare_context(
@@ -79,23 +78,18 @@ async def _get_new_resume(
     new_resume = ""
     if must_resume_resume:
         resume_message = _prepare_resume_message(resume)
-        if resume_message is not None:
-            new_resume = await resume_messages([resume_message, *message_to_remove], max_tokens, llm_resume_provider)
-        else:
-            new_resume = await resume_messages(message_to_remove, max_tokens, llm_resume_provider)
+        new_resume = await resume_messages(resume_message, message_to_remove, max_tokens, llm_resume_provider)
     else:
+        new_resume = await resume_messages(None, message_to_remove, max_tokens, llm_resume_provider)
         if resume != "":
-            new_resume = await resume_messages(message_to_remove, max_tokens, llm_resume_provider)
             new_resume = "\n".join(part for part in (resume, new_resume) if part)
-        else:
-            new_resume = await resume_messages(message_to_remove, max_tokens, llm_resume_provider)
     return new_resume
 
 
 def _prepare_resume_message(resume: str) -> TextMessage | None:
     if len(resume) == 0:
         return None
-    return TextMessage(role="user", content=(PREFIX_RESUME_MESSAGE + resume))
+    return TextMessage(role="user", content=(resume))
 
 
 # Devrait être bougé, dépend d'open_ai
