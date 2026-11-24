@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from docextract.core.config.llm_settings import LlmSettings
@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_nested_delimiter="__", extra="ignore")
 
     llm: LlmSettings
-    logging: LoggingSettings = LoggingSettings()
+    logging: LoggingSettings = Field(default_factory=LoggingSettings)
 
 
 def _format_validation_error(validation_error: ValidationError) -> str:

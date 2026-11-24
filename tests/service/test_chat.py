@@ -65,7 +65,9 @@ async def test_stream_chat_error_mid_stream():
 
     assert message_2 == [TextDelta(text="Bon"), Error(message="boom")]
 
-    assert _HISTORY["c1"] == History("c1", TextMessage(role="system", content="system"), 1000, 0.6, 0.3).apply_round(
+    assert _HISTORY["c1"] == History(
+        "c1", TextMessage(role="system", content="system"), [], 1000, 0.6, 0.3
+    ).apply_round(
         TextMessage(role="user", content="Salut"), TextMessage(role="assistant", content="Bon"), 0, ""
     ).apply_round(TextMessage(role="user", content="ça va?"), TextMessage(role="assistant", content="Bon"), 0, "")
 
@@ -99,7 +101,7 @@ async def test_interruption_closes_provider():
     assert not provider.closed
     await sse.aclose()
     assert provider.closed
-    expected = History("c1", TextMessage(role="system", content="system"), 1000, 0.6, 0.3).apply_round(
+    expected = History("c1", TextMessage(role="system", content="system"), [], 1000, 0.6, 0.3).apply_round(
         TextMessage(role="user", content="Salut"), TextMessage(role="assistant", content="Bon"), 0, ""
     )
     assert _HISTORY["c1"] == expected
@@ -108,7 +110,7 @@ async def test_interruption_closes_provider():
 async def test_message_too_large_trigger_single_error(system_message):
     provider = FakeProvider(["Bon", "jour"])
     resume_provider = FakeProvider(["Res", "umé"])
-    history = get_history("c1", system_message, 1000, 0.6, 0.3)
+    history = get_history("c1", system_message, [], 1000, 0.6, 0.3)
     user_message = get_message_with_n_tokens(n_tokens=200, role="user", tag="user")
     before = prepare_messages(
         history.get_system_message(), history.get_resume(), user_message, history.get_recent_messages()
@@ -133,7 +135,7 @@ async def test_message_too_large_trigger_single_error(system_message):
 async def test_truncation_emits_context_event_before_deltas(system_message, user_message):
     provider = FakeProvider(["Bon", "jour"])
     resume_provider = FakeProvider([""])
-    history = get_history("c1", system_message, 1000, 1.0, 1.0)
+    history = get_history("c1", system_message, [], 1000, 1.0, 1.0)
     history.apply_round(
         get_message_with_n_tokens(n_tokens=200, role="user", tag="u1"),
         get_message_with_n_tokens(n_tokens=200, role="assistant", tag="a1"),

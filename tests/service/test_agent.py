@@ -1,0 +1,299 @@
+import json
+from typing import get_args
+
+import pytest
+from tests.fake_llm import FakeProvider
+from tests.llm_helper import get_llm_response_with_tool_calls
+from tests.models.test_job_posting import minimal_job_posting
+
+from docextract.exceptions.doc_extract_error import DocExtractError
+from docextract.exceptions.error_code import ErrorCode
+from docextract.llm.types import LlmResponse, ToolCall
+from docextract.models.agent import JobPostingReply, TextReply, ToolErrorReply, ToolOutcome
+from docextract.service.agent import _run_tool_call, run_agent_turn
+from docextract.tools.extract_job_posting import EXTRACT_JOB_POSTING_TOOL_DEFINITION, extract_job_posting
+from docextract.tools.tool_registry import TOOL_REGISTRY
+
+TOOL_REGISTRY_DICT = {tool.tool_definition.name: tool for tool in TOOL_REGISTRY}
+
+
+async def test_run_agent_turn_sends_tool_to_provider():
+    llm_provider = FakeProvider(tokens=["Bon", "jour"])
+    await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 2)
+    call = llm_provider.calls[0]
+    assert call.tool_definitions == [EXTRACT_JOB_POSTING_TOOL_DEFINITION]
+    assert call.tool_choice == "auto"
+
+
+async def test_run_agent_turn_return_only_text():
+    llm_provider = FakeProvider(tokens=["Bon", "jour"])
+    res = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 2))[0]
+    assert res == [TextReply(reply="Bonjour")]
+
+
+async def test_run_agent_turn_return_tool_call():
+    tool_call = ToolCall(
+        "1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=minimal_job_posting().model_dump_json()
+    )
+    llm_provider = FakeProvider(tokens=["Bonjour"], tool_calls=[tool_call])
+    res = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 2))[0]
+    assert res == [JobPostingReply(content=minimal_job_posting()), TextReply(reply="Bonjour")]
+
+
+async def test_run_agent_turn_return_2_tool_calls():
+    tool_call_1 = ToolCall(
+        id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=minimal_job_posting().model_dump_json()
+    )
+    tool_call_2 = ToolCall(
+        id="2",
+        name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name,
+        arguments=minimal_job_posting(experience_max_years=4).model_dump_json(),
+    )
+
+    llm_provider = FakeProvider(tokens=["Bonjour"], tool_calls=[tool_call_1, tool_call_2])
+    res = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 2))[0]
+    assert res == [
+        JobPostingReply(content=minimal_job_posting()),
+        JobPostingReply(content=minimal_job_posting(experience_max_years=4)),
+        TextReply(reply="Bonjour"),
+    ]
+
+
+async def test_run_tool_call_unknown_function_return_error_reply():
+    tool_call = ToolCall(
+        id="2", name="unknown", arguments=minimal_job_posting(experience_max_years=4).model_dump_json()
+    )
+
+    result = _run_tool_call(tool_call, TOOL_REGISTRY_DICT)
+
+    assert isinstance(result[0], ToolErrorReply)
+    assert result[0].tool_call_name == "unknown"
+
+
+def test_run_tool_call_bad_args_return_error_reply():
+    arguments = minimal_job_posting().model_dump(mode="json")
+    arguments["experience_max_years"] = 4
+    arguments["experience_min_years"] = 8
+    tool_call = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments))
+
+    result = _run_tool_call(tool_call, TOOL_REGISTRY_DICT)
+
+    assert isinstance(result[0], ToolErrorReply)
+
+
+async def test_correct_tool_call():
+    arguments_1 = minimal_job_posting().model_dump(mode="json")
+    arguments_2 = minimal_job_posting().model_dump(mode="json")
+    arguments_1["experience_max_years"] = 4
+    arguments_1["experience_min_years"] = 8
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_1))
+    tool_call_2 = ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_2))
+    llm_response_1 = get_llm_response_with_tool_calls(tool_calls=[tool_call_1])
+    llm_response_2 = get_llm_response_with_tool_calls(tool_calls=[tool_call_2])
+    llm_response_3 = LlmResponse(text="Bonjour", model="", usage=None, finish_reason=None)
+    llm_provider = FakeProvider(tokens=[], mock_return_complete=[llm_response_1, llm_response_2, llm_response_3])
+
+    result = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 3))[0]
+
+    assert len(result) == 2
+    assert len(llm_provider.calls) == 3
+    assert llm_provider.calls[1].messages[-2]["role"] == "assistant_tool_calls"
+    assert llm_provider.calls[1].messages[-1]["role"] == "tool"
+    assert isinstance(result[0], JobPostingReply)
+    assert isinstance(result[1], TextReply)
+
+
+async def test_correct_tool_call_message():
+    arguments = minimal_job_posting().model_dump(mode="json")
+    tool_call = ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments))
+    llm_response_1 = get_llm_response_with_tool_calls(tool_calls=[tool_call])
+    llm_response_2 = LlmResponse(text="Bonjour", model="", usage=None, finish_reason=None)
+    llm_provider = FakeProvider(tokens=[], mock_return_complete=[llm_response_1, llm_response_2])
+
+    result = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 3))[0]
+
+    assert len(result) == 2
+    assert len(llm_provider.calls) == 2
+    assert llm_provider.calls[1].messages[-2]["role"] == "assistant_tool_calls"
+    assert llm_provider.calls[1].messages[-1]["role"] == "tool"
+    assert extract_job_posting(tool_call.arguments).model_dump_json() in llm_provider.calls[1].messages[-1]["content"]
+    assert isinstance(result[0], JobPostingReply)
+    assert isinstance(result[1], TextReply)
+
+
+async def test_2_correct_tool_call_message():
+    arguments_1 = minimal_job_posting().model_dump(mode="json")
+    arguments_2 = minimal_job_posting(experience_min_years=4).model_dump(mode="json")
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_1))
+    tool_call_2 = ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_2))
+    llm_response_1 = get_llm_response_with_tool_calls(tool_calls=[tool_call_1])
+    llm_response_2 = get_llm_response_with_tool_calls(tool_calls=[tool_call_2])
+    llm_response_3 = LlmResponse(text="Bonjour", model="", usage=None, finish_reason=None)
+    llm_provider = FakeProvider(
+        tokens=["Sa", "lut"], mock_return_complete=[llm_response_1, llm_response_2, llm_response_3]
+    )
+
+    result = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5))[0]
+
+    assert len(result) == 3
+    assert len(llm_provider.calls) == 3
+    assert isinstance(result[0], JobPostingReply)
+    assert isinstance(result[1], JobPostingReply)
+    assert isinstance(result[2], TextReply)
+
+
+async def test_failed_tool_call():
+    arguments_1 = minimal_job_posting().model_dump(mode="json")
+    arguments_1["experience_max_years"] = 4
+    arguments_1["experience_min_years"] = 8
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_1))
+    tool_call_2 = ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_1))
+    llm_response_1 = get_llm_response_with_tool_calls(tool_calls=[tool_call_1])
+    llm_response_2 = get_llm_response_with_tool_calls(tool_calls=[tool_call_2])
+    llm_response_3 = LlmResponse(text="Bonjour", model="", usage=None, finish_reason=None)
+    llm_provider = FakeProvider(tokens=[], mock_return_complete=[llm_response_1, llm_response_2, llm_response_3])
+
+    result = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 3))[0]
+
+    assert len(result) == 1
+    assert len(llm_provider.calls) == 3
+    assert llm_provider.calls[1].messages[-2]["role"] == "assistant_tool_calls"
+    assert llm_provider.calls[1].messages[-1]["role"] == "tool"
+    assert isinstance(result[0], TextReply)
+
+
+async def test_return_text_if_no_tool():
+    llm_provider = FakeProvider(tokens=["Bon", "jour"])
+
+    result = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5))[0]
+
+    assert len(result) == 1
+    assert len(llm_provider.calls) == 1
+    assert isinstance(result[0], TextReply)
+    assert result[0].reply == "Bonjour"
+
+
+async def test_dont_include_two_exact_response():
+    arguments_1_1 = minimal_job_posting().model_dump(mode="json")
+    arguments_1_2 = minimal_job_posting().model_dump(mode="json")
+    arguments_1_1["experience_max_years"] = 4
+    arguments_1_1["experience_min_years"] = 8
+    arguments_2_1 = minimal_job_posting(experience_max_years=8, experience_min_years=4).model_dump(mode="json")
+    tool_call_1_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_1_1))
+    tool_call_1_2 = ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_1_2))
+    tool_call_2_1 = ToolCall(id="3", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_2_1))
+    llm_response_1 = get_llm_response_with_tool_calls(tool_calls=[tool_call_1_1, tool_call_1_2])
+    llm_response_2 = get_llm_response_with_tool_calls(tool_calls=[tool_call_2_1, tool_call_1_2])
+    llm_response_3 = LlmResponse(text="Bonjour", model="", finish_reason=None, usage=None)
+    llm_provider = FakeProvider(tokens=[], mock_return_complete=[llm_response_1, llm_response_2, llm_response_3])
+
+    result = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 3))[0]
+
+    assert len(result) == 3
+    assert len(llm_provider.calls) == 3
+    assert isinstance(result[0], JobPostingReply)
+    assert isinstance(result[1], JobPostingReply)
+    assert isinstance(result[2], TextReply)
+    assert result[0].content.experience_max_years is None
+    assert result[1].content.experience_max_years == 8
+
+
+async def test_should_raise_error_if_llm_error():
+    arguments_1 = minimal_job_posting().model_dump(mode="json")
+    arguments_2 = minimal_job_posting().model_dump(mode="json")
+    arguments_1["experience_max_years"] = 4
+    arguments_1["experience_min_years"] = 8
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_2))
+    tool_call_2 = ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_1))
+    llm_response_1 = get_llm_response_with_tool_calls(tool_calls=[tool_call_1])
+    llm_response_2 = get_llm_response_with_tool_calls(tool_calls=[tool_call_2])
+    llm_response_3 = LlmResponse(text="Bonjour", model="", finish_reason=None, usage=None)
+    llm_provider = FakeProvider(
+        tokens=[],
+        mock_return_complete=[llm_response_1, llm_response_2, llm_response_3],
+        error=DocExtractError(ErrorCode.LLM_ERROR, "BOOM"),
+    )
+
+    with pytest.raises(DocExtractError) as exc:
+        await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 3)
+    assert len(llm_provider.calls) == 1
+    assert exc.value.error_code == ErrorCode.LLM_ERROR
+    assert exc.value.message == "BOOM"
+
+
+async def test_return_only_text_in_2nd_round():
+    tool_call_1 = ToolCall(
+        id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=minimal_job_posting().model_dump_json()
+    )
+    tool_call_2 = ToolCall(
+        id="2",
+        name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name,
+        arguments=minimal_job_posting(experience_max_years=4).model_dump_json(),
+    )
+    llm_response_1 = get_llm_response_with_tool_calls(tool_calls=[tool_call_1])
+    llm_response_2 = LlmResponse(text="Bonjour", model="", finish_reason=None, usage=None)
+    llm_response_3 = get_llm_response_with_tool_calls(tool_calls=[tool_call_2])
+    llm_provider = FakeProvider(tokens=[], mock_return_complete=[llm_response_1, llm_response_2, llm_response_3])
+    result = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5))[0]
+
+    assert len(result) == 2
+    assert len(llm_provider.calls) == 2
+    assert isinstance(result[0], JobPostingReply)
+    assert isinstance(result[1], TextReply)
+
+
+async def test_last_round_tool_choice_is_none():
+    tool_call_1 = ToolCall(
+        id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=minimal_job_posting().model_dump_json()
+    )
+    tool_call_2 = ToolCall(
+        id="2",
+        name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name,
+        arguments=minimal_job_posting(experience_max_years=4).model_dump_json(),
+    )
+
+    llm_response_1 = get_llm_response_with_tool_calls(tool_calls=[tool_call_1])
+    llm_response_2 = LlmResponse(text="Bonjour", model="", finish_reason=None, usage=None)
+    llm_response_3 = get_llm_response_with_tool_calls(tool_calls=[tool_call_2])
+    llm_provider = FakeProvider(tokens=[], mock_return_complete=[llm_response_1, llm_response_2, llm_response_3])
+    result = (await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 2))[0]
+
+    assert len(result) == 2
+    assert len(llm_provider.calls) == 2
+    assert isinstance(result[0], JobPostingReply)
+    assert isinstance(result[1], TextReply)
+    assert llm_provider.calls[1].tool_choice == "none"
+
+
+async def test_throw_error_if_final_text_empty_and_error_ge_1():
+    arguments_1 = minimal_job_posting().model_dump(mode="json")
+    arguments_1["experience_max_years"] = 4
+    arguments_1["experience_min_years"] = 8
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=json.dumps(arguments_1))
+    llm_response_1 = get_llm_response_with_tool_calls(tool_calls=[tool_call_1])
+    llm_response_2 = LlmResponse(text="", model="", finish_reason=None, usage=None)
+    llm_provider = FakeProvider(tokens=[], mock_return_complete=[llm_response_1, llm_response_2])
+
+    with pytest.raises(DocExtractError) as exc:
+        await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 4)
+
+    assert exc.value.error_code == ErrorCode.LLM_ERROR
+
+
+async def test_throw_error_if_final_text_empty_and_no_success():
+    llm_response_2 = LlmResponse(text="", model="", finish_reason=None, usage=None)
+    llm_provider = FakeProvider(tokens=[], mock_return_complete=[llm_response_2])
+
+    with pytest.raises(DocExtractError) as exc:
+        await run_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 4)
+
+    assert exc.value.error_code == ErrorCode.LLM_ERROR
+
+
+def test_tools_in_registry_are_declared_in_ToolOutcome():  # noqa: N802
+    outcome_members = get_args(get_args(ToolOutcome)[0])
+    missing = [name for name, tool in TOOL_REGISTRY_DICT.items() if tool.tool_reply not in outcome_members]
+    assert not missing, (
+        f"Outils dont tool_reply est absent de ToolOutcome : {missing}. "
+        "Ajoute leur classe de réponse à l'union de ToolOutcome."
+    )

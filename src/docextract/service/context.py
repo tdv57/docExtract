@@ -10,10 +10,16 @@ On enlève les prompts en commançant par les plus anciens (hors system prompt) 
 on fait une estimation du nombre de token en estimant avec tiktoken
 """
 
+import json
+from collections.abc import Sequence
+from dataclasses import asdict
+from typing import assert_never
+
 from docextract.core import get_tokenizer
 from docextract.exceptions import DocExtractError, ErrorCode
 from docextract.llm.provider import LlmProvider
-from docextract.llm.types import TextMessage
+from docextract.llm.types import Message, TextMessage
+from docextract.mapper.llm.open_ai import map_tool_definition_to_open_ai_tool
 from docextract.models.context import ContextResponse
 from docextract.service.history import History
 from docextract.service.resume import resume_messages
@@ -55,8 +61,8 @@ async def prepare_context(
 
 
 def prepare_messages(
-    system_message: TextMessage, resume: str, user_message: TextMessage, message_kept: list[TextMessage]
-) -> list[TextMessage]:
+    system_message: TextMessage, resume: str, user_message: TextMessage, message_kept: list[Message]
+) -> list[Message]:
     resume_message = _prepare_resume_message(resume)
     if resume_message is None:
         return [system_message, *message_kept, user_message]
@@ -65,7 +71,7 @@ def prepare_messages(
 
 async def _get_new_resume(
     must_resume_resume: bool,
-    message_to_remove: list[TextMessage],
+    message_to_remove: list[Message],
     resume: str,
     max_tokens: int,
     llm_resume_provider: LlmProvider,
@@ -92,16 +98,28 @@ def _prepare_resume_message(resume: str) -> TextMessage | None:
     return TextMessage(role="user", content=(PREFIX_RESUME_MESSAGE + resume))
 
 
-def _token_estimate_heuristic(message: TextMessage) -> int:
+# Devrait être bougé, dépend d'open_ai
+def _token_estimate_heuristic(message: Message) -> int:
     tokenizer = get_tokenizer()
-    return len(tokenizer.encode(message["content"], disallowed_special=())) + PER_MESSAGE_OVERHEAD
+    if (
+        message["role"] == "assistant"
+        or message["role"] == "user"
+        or message["role"] == "system"
+        or message["role"] == "tool"
+    ):
+        return len(tokenizer.encode(message["content"], disallowed_special=())) + PER_MESSAGE_OVERHEAD
+    elif message["role"] == "assistant_tool_calls":
+        payload = json.dumps([asdict(tc) for tc in message["tool_calls"]], ensure_ascii=False)
+        return len(tokenizer.encode(payload, disallowed_special=())) + PER_MESSAGE_OVERHEAD
+    else:
+        assert_never(message)
 
 
-def _token_estimate(messages: list[TextMessage]) -> int:
+def _token_estimate(messages: Sequence[Message]) -> int:
     return sum(_token_estimate_heuristic(m) for m in messages) + REPLY_PRIMING
 
 
-def _check_messages_to_remove(history: History) -> tuple[list[TextMessage], list[TextMessage], bool]:
+def _check_messages_to_remove(history: History) -> tuple[list[Message], list[Message], bool]:
     must_resume_resume = False
     resume = history.get_resume()
     context_limits = history.context_limits
@@ -112,7 +130,7 @@ def _check_messages_to_remove(history: History) -> tuple[list[TextMessage], list
             must_resume_resume = True
     if _token_estimate(recent_messages) < context_limits.max_context_tokens * History.RECENT_MESSAGES_RATIO:
         return ([], recent_messages, must_resume_resume)
-    message_to_remove = []
+    message_to_remove: list[Message] = []
     while (
         len(recent_messages) > 0
         and _token_estimate(recent_messages)
@@ -120,9 +138,25 @@ def _check_messages_to_remove(history: History) -> tuple[list[TextMessage], list
         * History.RECENT_MESSAGES_RATIO
         * context_limits.recent_messages_target_ratio
     ):
-        message_to_remove.extend(recent_messages[:2])
-        recent_messages = recent_messages[2:]
+        new_message_to_remove, recent_messages = _handle_remove(recent_messages)
+        message_to_remove.extend(new_message_to_remove)
     return (message_to_remove, recent_messages, must_resume_resume)
+
+
+def _handle_remove(recent_messages: list[Message]) -> tuple[list[Message], list[Message]]:
+    if len(recent_messages) <= 1:
+        return (recent_messages, [])
+    roles = [message["role"] for message in recent_messages]
+    if roles[0] != "user":
+        raise DocExtractError(
+            ErrorCode.CONTEXT_ERROR,
+            f"Le message attendu devait être un user prompt mais à la place il y avait un {roles[0]} prompt",
+        )
+    try:
+        next_user_index = roles.index("user", 1)
+        return (recent_messages[:next_user_index], recent_messages[next_user_index:])
+    except ValueError:
+        return (recent_messages, [])
 
 
 def _check_errors_in_history(history: History, user_message: TextMessage) -> None:
@@ -132,11 +166,31 @@ def _check_errors_in_history(history: History, user_message: TextMessage) -> Non
             ErrorCode.CONTEXT_ERROR,
             f"Le dernier message n'est pas un user prompt mais un {user_message['role']} prompt",
         )
+    tool_definition_message: TextMessage | None = _tool_to_token_payload(history)
+    system_tool_user: list[TextMessage] = (
+        [history.get_system_message(), tool_definition_message, user_message]
+        if tool_definition_message is not None
+        else [history.get_system_message(), user_message]
+    )
     if (
-        _token_estimate([history.get_system_message(), user_message])
+        _token_estimate(system_tool_user)
         > history.context_limits.max_context_tokens * History.SYSTEM_MESSAGE_AND_USER_MESSAGE_RATIO
     ):
         raise DocExtractError(
             ErrorCode.CONTEXT_ERROR,
-            "Le system prompt et le nouveau user prompt dépassent la fenêtre de contexte autorisée",
+            (
+                "Le system prompt, les définitions d'outils et "
+                "le nouveau user prompt dépassent la fenêtre de contexte autorisée"
+            ),
         )
+
+
+def _tool_to_token_payload(history: History) -> TextMessage | None:
+    if not history.get_registry():
+        return None
+    payload = json.dumps(
+        [map_tool_definition_to_open_ai_tool(tool.tool_definition) for tool in history.get_registry().values()],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return TextMessage(role="system", content=payload)

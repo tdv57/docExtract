@@ -26,7 +26,7 @@ def assistant_message():
 
 
 async def test_history_stable_while_under_limit(system_message):
-    history = History("c1", system_message, max_context_tokens, recent_messages_target_ratio, summary_target_ratio)
+    history = History("c1", system_message, [], max_context_tokens, recent_messages_target_ratio, summary_target_ratio)
     for i in range(3):
         user = get_message_with_n_tokens(n_tokens=20, role="user", tag=f"u{i}")
         before = prepare_messages(
@@ -49,7 +49,7 @@ async def test_history_stable_while_under_limit(system_message):
 
 
 async def test_index_avances_if_recent_messages_too_large(system_message, user_message, assistant_message):
-    history = History("c1", system_message, max_context_tokens, recent_messages_target_ratio, summary_target_ratio)
+    history = History("c1", system_message, [], max_context_tokens, recent_messages_target_ratio, summary_target_ratio)
     history.apply_round(
         get_message_with_n_tokens(role="user", n_tokens=200, tag="u1"),
         get_message_with_n_tokens(role="assistant", n_tokens=200, tag="a1"),
@@ -81,14 +81,14 @@ async def test_index_avances_if_recent_messages_too_large(system_message, user_m
 
 
 def test_delete_an_history(system_message):
-    history = History("c1", system_message, max_context_tokens, recent_messages_target_ratio, summary_target_ratio)
+    history = History("c1", system_message, [], max_context_tokens, recent_messages_target_ratio, summary_target_ratio)
     history.apply_round(
         get_message_with_n_tokens(role="user", n_tokens=20, tag="u1"),
         get_message_with_n_tokens(role="assistant", n_tokens=20, tag="a1"),
         0,
         "",
     )
-    history2 = History("c2", system_message, max_context_tokens, recent_messages_target_ratio, summary_target_ratio)
+    history2 = History("c2", system_message, [], max_context_tokens, recent_messages_target_ratio, summary_target_ratio)
     history2.apply_round(
         get_message_with_n_tokens(role="user", n_tokens=20, tag="u1"),
         get_message_with_n_tokens(role="assistant", n_tokens=20, tag="a1"),
