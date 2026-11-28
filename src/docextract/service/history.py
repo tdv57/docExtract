@@ -106,6 +106,10 @@ class History:
             )
         return False
 
+    def __repr__(self) -> str:
+        fields = ", ".join(f"{k}={v!r}" for k, v in vars(self).items())
+        return f"{type(self).__name__}({fields})"
+
 
 _HISTORY: dict[str, History] = {}
 

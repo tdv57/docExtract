@@ -62,9 +62,9 @@ def test_chat_streams_deltas_then_done(client: TestClient):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     assert sse_response == [
-        (SseEventEnum.CHAT, {"type": "text_delta", "text": "Bon"}),
-        (SseEventEnum.CHAT, {"type": "text_delta", "text": "jour"}),
-        (SseEventEnum.CHAT, {"type": "done"}),
+        ("chat", {"type": "text_delta", "text": "Bon"}),
+        ("chat", {"type": "text_delta", "text": "jour"}),
+        ("chat", {"type": "done"}),
     ]
 
 
@@ -79,9 +79,9 @@ def test_chat_streams_error(client: TestClient):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     assert sse_response == [
-        (SseEventEnum.CHAT, {"type": "text_delta", "text": "Bon"}),
-        (SseEventEnum.CHAT, {"type": "text_delta", "text": "jour"}),
-        (SseEventEnum.CHAT, {"type": "error", "message": "boom"}),
+        ("chat", {"type": "text_delta", "text": "Bon"}),
+        ("chat", {"type": "text_delta", "text": "jour"}),
+        ("chat", {"type": "error", "message": "boom"}),
     ]
 
 

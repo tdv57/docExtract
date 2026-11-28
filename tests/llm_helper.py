@@ -55,4 +55,4 @@ def get_llm_response_with_tool_calls(tool_calls: list[ToolCall]) -> LlmResponse:
 def make_assistant_tool_calls(arguments: list[str]) -> AssistantToolCallMessage:
     tool_calls: list[ToolCall] = [ToolCall(id="", name="", arguments=argument) for argument in arguments]
 
-    return AssistantToolCallMessage(role="assistant_tool_calls", tool_calls=tool_calls)
+    return AssistantToolCallMessage(role="assistant_tool_calls", tool_calls=tool_calls, content="")

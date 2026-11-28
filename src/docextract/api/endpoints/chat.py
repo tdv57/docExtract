@@ -1,12 +1,11 @@
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
-from typing import Any
 
 from fastapi import APIRouter
-from fastapi.sse import EventSourceResponse, ServerSentEvent
+from fastapi.sse import EventSourceResponse
 
 from docextract.api.dependencies import LlmProviderDep, LlmResumeProviderDep, SettingsDep
-from docextract.api.schemas.chat import ChatRequest
+from docextract.api.schemas.chat import ChatRequest, ChatSse
 from docextract.enums.sse_event_enum import SseEventEnum
 from docextract.llm.types import TextMessage
 from docextract.mapper.prompts import map_system_prompt
@@ -22,7 +21,7 @@ async def chat(
     llm_provider: LlmProviderDep,
     llm_resume_provider: LlmResumeProviderDep,
     settings: SettingsDep,
-) -> AsyncGenerator[ServerSentEvent, Any]:
+) -> AsyncGenerator[ChatSse]:
     system_message = map_system_prompt("assistant_emploi", "v1")
     user_message = TextMessage(role="user", content=chat_request.message)
     async with aclosing(
@@ -35,10 +34,11 @@ async def chat(
             settings.llm.max_context_tokens,
             settings.llm.recent_messages_target_ratio,
             settings.llm.summary_target_ratio,
+            settings.llm.max_agent_iterations,
         )
     ) as stream:
         async for data in stream:
-            yield ServerSentEvent(event=SseEventEnum.CHAT, data=data)
+            yield ChatSse(event=SseEventEnum.CHAT, data=data)
 
 
 @chat_router.delete("/{conversation_id}", status_code=204)

@@ -6,3 +6,5 @@ class ChatMessageTypeEnum(StrEnum):
     ERROR = "error"
     DONE = "done"
     CONTEXT = "context"
+    TOOL_CALL = "tool_call"
+    TOOL_RESULT = "tool_result"

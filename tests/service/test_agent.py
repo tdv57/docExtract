@@ -1,5 +1,7 @@
+import asyncio
 import json
 from typing import get_args
+from unittest.mock import ANY
 
 import pytest
 from tests.fake_llm import FakeProvider
@@ -8,9 +10,26 @@ from tests.models.test_job_posting import minimal_job_posting
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.llm.types import LlmResponse, ToolCall
-from docextract.models.agent import JobPostingReply, TextReply, ToolErrorReply, ToolOutcome
-from docextract.service.agent import _run_tool_call, run_agent_turn
+from docextract.llm.types import (
+    AssistantToolCallMessage,
+    LlmResponse,
+    LlmStreamResponse,
+    Message,
+    TextMessage,
+    TextStreamChunk,
+    ToolCall,
+    ToolCallDeclarationStream,
+    ToolMessage,
+)
+from docextract.models.agent import JobPostingReply, TextReply, ToolErrorReply, ToolSuccessReply
+from docextract.models.chat_event import (
+    TextDelta,
+    ToolCallEvent,
+    ToolIdentifier,
+    ToolResultErrorEvent,
+    ToolResultSuccessEvent,
+)
+from docextract.service.agent import _run_tool_call, run_agent_turn, stream_agent_turn
 from docextract.tools.extract_job_posting import EXTRACT_JOB_POSTING_TOOL_DEFINITION, extract_job_posting
 from docextract.tools.tool_registry import TOOL_REGISTRY
 
@@ -290,10 +309,360 @@ async def test_throw_error_if_final_text_empty_and_no_success():
     assert exc.value.error_code == ErrorCode.LLM_ERROR
 
 
-def test_tools_in_registry_are_declared_in_ToolOutcome():  # noqa: N802
-    outcome_members = get_args(get_args(ToolOutcome)[0])
+def test_tools_in_registry_are_declared_in_ToolSuccessReply():  # noqa: N802
+    outcome_members = get_args(get_args(ToolSuccessReply)[0])
+    if len(outcome_members) < 1:
+        outcome_members = get_args(ToolSuccessReply)
     missing = [name for name, tool in TOOL_REGISTRY_DICT.items() if tool.tool_reply not in outcome_members]
     assert not missing, (
-        f"Outils dont tool_reply est absent de ToolOutcome : {missing}. "
-        "Ajoute leur classe de réponse à l'union de ToolOutcome."
+        f"Outils dont tool_reply est absent de ToolSuccessReply : {missing}. "
+        "Ajoute leur classe de réponse à l'union de ToolSuccessReply."
     )
+
+
+async def test_async_agent_throw_error_if_no_text():
+    llm_provider = FakeProvider(tokens=[], mock_return_stream=[[TextStreamChunk(text="")]])
+    with pytest.raises(DocExtractError) as exc:
+        [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 1, [])]
+    assert exc.value.error_code == ErrorCode.LLM_ERROR
+
+
+async def test_async_agent_throw_error_if_unknown_error_throw():
+    llm_provider = FakeProvider(
+        tokens=[], mock_return_stream=[[TextStreamChunk(text="Salut")]], error_after=None, error=RuntimeError("boom")
+    )
+    with pytest.raises(RuntimeError) as exc:
+        [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 1, [])]
+    assert str(exc.value) == "boom"
+
+
+async def test_async_agent_error_in_tool_execution_give_tool_error_reply():
+    arguments = "{pas du json"
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments)
+    llm_provider = FakeProvider(
+        tokens=[],
+        mock_return_stream=[
+            [
+                TextStreamChunk(text="Salut"),
+                ToolCallDeclarationStream(tool_call_id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+                tool_call_1,
+            ],
+            [TextStreamChunk(text="fin")],
+        ],
+    )
+    turn_messages: list[Message] = []
+    events = [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 2, turn_messages)]
+
+    assert [type(event) for event in events] == [TextDelta, ToolCallEvent, ToolResultErrorEvent, TextDelta]
+
+    assert turn_messages == [
+        AssistantToolCallMessage(
+            role="assistant_tool_calls",
+            tool_calls=[ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments)],
+            content="Salut",
+        ),
+        ToolMessage(role="tool", content=ANY, tool_call_id="1"),
+        TextMessage(role="assistant", content="fin"),
+    ]
+
+
+async def test_async_agent_interrupted_tools_call_has_interruption_message(monkeypatch):
+    arguments_1 = minimal_job_posting().model_dump_json()
+    arguments_2 = minimal_job_posting(experience_max_years=4).model_dump_json()
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)
+    tool_call_2 = ToolCall(
+        id="2",
+        name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name,
+        arguments=arguments_2,
+    )
+
+    async def fake_handle_tool_calls(*args, **kwargs):
+        raise asyncio.CancelledError()
+        yield
+
+    monkeypatch.setattr(
+        "docextract.service.agent._handle_async_tool_calls",
+        fake_handle_tool_calls,
+    )
+    mock_return_stream: list[list[LlmStreamResponse]] = [
+        [
+            TextStreamChunk(text="Salut"),
+            ToolCallDeclarationStream(tool_call_id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            ToolCallDeclarationStream(tool_call_id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            tool_call_1,
+            tool_call_2,
+        ],
+    ]
+    llm_provider = FakeProvider(tokens=[], mock_return_stream=mock_return_stream)
+    turn_messages: list[Message] = []
+
+    events = []
+    with pytest.raises(asyncio.CancelledError):
+        async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5, turn_messages):
+            events.append(event)
+
+    assert events == [
+        TextDelta(text="Salut"),
+        ToolCallEvent(tool_calls=[ToolIdentifier(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name)]),
+        ToolCallEvent(tool_calls=[ToolIdentifier(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name)]),
+    ]
+
+    assert turn_messages == [
+        AssistantToolCallMessage(
+            role="assistant_tool_calls",
+            tool_calls=[
+                ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1),
+                ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_2),
+            ],
+            content="Salut",
+        ),
+        ToolMessage(
+            role="tool", content="Résultat indisponible : l'utilisateur a interrompu la réponse.", tool_call_id="1"
+        ),
+        ToolMessage(
+            role="tool", content="Résultat indisponible : l'utilisateur a interrompu la réponse.", tool_call_id="2"
+        ),
+    ]
+
+
+async def test_async_agent_tool_calls_with_text():
+    arguments_1 = minimal_job_posting().model_dump_json()
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)
+    mock_return_stream: list[list[LlmStreamResponse]] = [
+        [
+            TextStreamChunk(text="Salut"),
+            ToolCallDeclarationStream(tool_call_id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            tool_call_1,
+        ],
+        [TextStreamChunk(text="fin")],
+    ]
+    tool_success_reply_1 = JobPostingReply(type="job_posting", content=extract_job_posting(arguments_1))
+    llm_provider = FakeProvider(tokens=[], mock_return_stream=mock_return_stream)
+    turn_messages: list[Message] = []
+    [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5, turn_messages)]
+    assert len(llm_provider.calls) == 2
+    assert turn_messages == [
+        AssistantToolCallMessage(
+            role="assistant_tool_calls",
+            tool_calls=[ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)],
+            content="Salut",
+        ),
+        ToolMessage(
+            role="tool",
+            content="Ce tool call a réussi, pas la peine de rééxécuter cet outil, "
+            + tool_success_reply_1.model_dump_json(),
+            tool_call_id="1",
+        ),
+        TextMessage(role="assistant", content="fin"),
+    ]
+
+
+async def test_async_agent_two_tool_calls_with_text():
+    arguments_1 = minimal_job_posting().model_dump_json()
+    arguments_2 = minimal_job_posting(experience_max_years=4).model_dump_json()
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)
+    tool_call_2 = ToolCall(
+        id="2",
+        name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name,
+        arguments=arguments_2,
+    )
+    mock_return_stream: list[list[LlmStreamResponse]] = [
+        [
+            TextStreamChunk(text="Salut"),
+            ToolCallDeclarationStream(tool_call_id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            tool_call_1,
+        ],
+        [
+            TextStreamChunk(text="Salut2"),
+            ToolCallDeclarationStream(tool_call_id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            tool_call_2,
+        ],
+        [TextStreamChunk(text="fin")],
+    ]
+    tool_success_reply_1 = JobPostingReply(type="job_posting", content=extract_job_posting(arguments_1))
+    tool_success_reply_2 = JobPostingReply(type="job_posting", content=extract_job_posting(arguments_2))
+    llm_provider = FakeProvider(tokens=[], mock_return_stream=mock_return_stream)
+    turn_messages: list[Message] = []
+    [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5, turn_messages)]
+    assert len(llm_provider.calls) == 3
+    assert turn_messages == [
+        AssistantToolCallMessage(
+            role="assistant_tool_calls",
+            tool_calls=[ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)],
+            content="Salut",
+        ),
+        ToolMessage(
+            role="tool",
+            content="Ce tool call a réussi, pas la peine de rééxécuter cet outil, "
+            + tool_success_reply_1.model_dump_json(),
+            tool_call_id="1",
+        ),
+        AssistantToolCallMessage(
+            role="assistant_tool_calls",
+            tool_calls=[ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_2)],
+            content="Salut2",
+        ),
+        ToolMessage(
+            role="tool",
+            content="Ce tool call a réussi, pas la peine de rééxécuter cet outil, "
+            + tool_success_reply_2.model_dump_json(),
+            tool_call_id="2",
+        ),
+        TextMessage(role="assistant", content="fin"),
+    ]
+
+
+async def test_async_agent_tool_calls_with_correction():
+    arguments_1 = "{pas du json"
+    arguments_2 = minimal_job_posting(experience_max_years=4).model_dump_json()
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)
+    tool_call_2 = ToolCall(
+        id="2",
+        name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name,
+        arguments=arguments_2,
+    )
+    mock_return_stream: list[list[LlmStreamResponse]] = [
+        [
+            TextStreamChunk(text="Salut"),
+            ToolCallDeclarationStream(tool_call_id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            tool_call_1,
+        ],
+        [
+            TextStreamChunk(text="Salut2"),
+            ToolCallDeclarationStream(tool_call_id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            tool_call_2,
+        ],
+        [TextStreamChunk(text="fin")],
+    ]
+    tool_success_reply_2 = JobPostingReply(type="job_posting", content=extract_job_posting(arguments_2))
+    llm_provider = FakeProvider(tokens=[], mock_return_stream=mock_return_stream)
+    turn_messages: list[Message] = []
+    events = [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5, turn_messages)]
+    assert len(llm_provider.calls) == 3
+
+    assert [type(event) for event in events] == [
+        TextDelta,
+        ToolCallEvent,
+        ToolResultErrorEvent,
+        TextDelta,
+        ToolCallEvent,
+        ToolResultSuccessEvent,
+        TextDelta,
+    ]
+    error_message = (
+        "Ce tool call c'est mal passé\n"
+        + "Error: Un tool call a échoué avec le message d'erreur suivant: "
+        + "Arguments invalides pour extract_job_posting : Invalid JSON: key must "
+        + "be a string at line 1 column 2. Tu dois corriger ce tool call."
+    )
+    assert turn_messages == [
+        AssistantToolCallMessage(
+            role="assistant_tool_calls",
+            tool_calls=[ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)],
+            content="Salut",
+        ),
+        ToolMessage(role="tool", content=error_message, tool_call_id="1"),
+        AssistantToolCallMessage(
+            role="assistant_tool_calls",
+            tool_calls=[ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_2)],
+            content="Salut2",
+        ),
+        ToolMessage(
+            role="tool",
+            content="Ce tool call a réussi, pas la peine de rééxécuter cet outil, "
+            + tool_success_reply_2.model_dump_json(),
+            tool_call_id="2",
+        ),
+        TextMessage(role="assistant", content="fin"),
+    ]
+
+
+async def test_async_agent_last_attempt_with_tool_choice_none():
+    arguments_1 = minimal_job_posting().model_dump_json()
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)
+    mock_return_stream: list[list[LlmStreamResponse]] = [
+        [
+            TextStreamChunk(text="Salut"),
+            ToolCallDeclarationStream(tool_call_id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            tool_call_1,
+        ],
+        [TextStreamChunk(text="fin")],
+    ]
+    llm_provider = FakeProvider(tokens=[], mock_return_stream=mock_return_stream)
+    [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 2, [])]
+
+    assert llm_provider.calls[0].tool_choice == "auto"
+    assert llm_provider.calls[1].tool_choice == "none"
+
+
+async def test_async_agent_remember_previous_calls():
+    arguments_1 = minimal_job_posting().model_dump_json()
+    arguments_2 = minimal_job_posting(experience_max_years=4).model_dump_json()
+    tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)
+    tool_call_2 = ToolCall(
+        id="2",
+        name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name,
+        arguments=arguments_2,
+    )
+    mock_return_stream: list[list[LlmStreamResponse]] = [
+        [
+            TextStreamChunk(text="Salut"),
+            ToolCallDeclarationStream(tool_call_id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            tool_call_1,
+        ],
+        [
+            TextStreamChunk(text="Salut2"),
+            ToolCallDeclarationStream(tool_call_id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            tool_call_2,
+        ],
+        [TextStreamChunk(text="fin")],
+    ]
+    tool_success_reply_1 = JobPostingReply(type="job_posting", content=extract_job_posting(arguments_1))
+    tool_success_reply_2 = JobPostingReply(type="job_posting", content=extract_job_posting(arguments_2))
+    llm_provider = FakeProvider(tokens=[], mock_return_stream=mock_return_stream)
+    turn_messages: list[Message] = []
+    [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5, turn_messages)]
+    assert len(llm_provider.calls) == 3
+    assert llm_provider.calls[1].messages == [
+        AssistantToolCallMessage(
+            role="assistant_tool_calls",
+            tool_calls=[ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)],
+            content="Salut",
+        ),
+        ToolMessage(
+            role="tool",
+            content="Ce tool call a réussi, pas la peine de rééxécuter cet outil, "
+            + tool_success_reply_1.model_dump_json(),
+            tool_call_id="1",
+        ),
+    ]
+    assert llm_provider.calls[2].messages == [
+        AssistantToolCallMessage(
+            role="assistant_tool_calls",
+            tool_calls=[ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)],
+            content="Salut",
+        ),
+        ToolMessage(
+            role="tool",
+            content="Ce tool call a réussi, pas la peine de rééxécuter cet outil, "
+            + tool_success_reply_1.model_dump_json(),
+            tool_call_id="1",
+        ),
+        AssistantToolCallMessage(
+            role="assistant_tool_calls",
+            tool_calls=[ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_2)],
+            content="Salut2",
+        ),
+        ToolMessage(
+            role="tool",
+            content="Ce tool call a réussi, pas la peine de rééxécuter cet outil, "
+            + tool_success_reply_2.model_dump_json(),
+            tool_call_id="2",
+        ),
+    ]
+
+
+async def test_async_agent_raise_good_error():
+    llm_provider = FakeProvider(tokens=["Sal", "ut"], error_after=0, error=RuntimeError("Boom"))
+    with pytest.raises(RuntimeError):
+        [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5, [])]

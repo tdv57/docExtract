@@ -15,18 +15,50 @@ from docextract.core import get_llm_provider
 from docextract.core.llm_client import get_llm_resume_provider
 from docextract.enums.finish_reason_enum import FinishReasonEnum
 from docextract.llm.provider import LlmProvider
-from docextract.llm.types import LlmResponse, LlmUsage, Message, TextMessage, ToolCall, ToolChoice, ToolDefinition
+from docextract.llm.types import (
+    LlmResponse,
+    LlmStreamResponse,
+    LlmUsage,
+    Message,
+    TextMessage,
+    TextStreamChunk,
+    ToolCall,
+    ToolChoice,
+    ToolDefinition,
+)
 from docextract.main import app
 
 
-def make_chunck(text: str | None):
+def make_chunck(
+    text: str | None = None,
+    index: int | None = None,
+    id: str | None = None,
+    name: str | None = None,
+    arguments: str | None = None,
+):
+    tool_calls = make_tool_chunck(index, id, name, arguments) if index is not None else None
     return SimpleNamespace(
         choices=[
             SimpleNamespace(
-                delta=SimpleNamespace(content=text)  # permet de faire client.choices[0].delta.content = text moqué
+                delta=SimpleNamespace(
+                    content=text, tool_calls=tool_calls
+                )  # permet de faire client.choices[0].delta.content = text moqué
             )
         ]
     )
+
+
+def make_tool_chunck(index: int, id: str | None, name: str | None, arguments: str | None):
+    return [
+        SimpleNamespace(
+            index=index,
+            id=id,
+            function=SimpleNamespace(
+                name=name,
+                arguments=arguments,
+            ),
+        )
+    ]
 
 
 @dataclass(frozen=True)
@@ -43,12 +75,21 @@ class CompleteProviderCall:
     tool_choice: ToolChoice | None
 
 
+@dataclass(frozen=True)
+class ToolCallChunk:
+    index: int
+    tool_call_id: str | None
+    name: str | None
+    arguments: str | None
+
+
 class FakeLLM:
     def __init__(
         self,
         tokens: list[str],
         finish_reason: FinishReasonEnum = FinishReasonEnum.stop,
         tool_calls: list[ToolCall] | None = None,
+        tool_calls_chunks: list[ToolCallChunk] | None = None,
         error: Exception | None = None,
     ):
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
@@ -56,6 +97,7 @@ class FakeLLM:
         self.error = error
         self.tokens = tokens
         self.tool_calls = [] if tool_calls is None else tool_calls
+        self.tool_call_chunks: list[ToolCallChunk] = [] if tool_calls_chunks is None else tool_calls_chunks
         self.finish_reason = finish_reason
 
     async def _create(self, model, messages, tools=omit, tool_choice=omit, stream=False, **_):
@@ -94,6 +136,8 @@ class FakeLLM:
         yield (SimpleNamespace(choices=[]))
         for d in self.tokens:
             yield make_chunck(d)
+        for tool in self.tool_call_chunks:
+            yield make_chunck(index=tool.index, id=tool.tool_call_id, name=tool.name, arguments=tool.arguments)
         if self.error:
             raise self.error
 
@@ -104,6 +148,7 @@ class FakeProvider:
         tokens: list[str],
         finish_reason: FinishReasonEnum = FinishReasonEnum.stop,
         mock_return_complete: list[LlmResponse] | None = None,
+        mock_return_stream: list[list[LlmStreamResponse]] | None = None,
         tool_calls: list[ToolCall] | None = None,
         error: Exception | None = None,
         error_after: int | None = None,
@@ -119,18 +164,35 @@ class FakeProvider:
         self.client_closed = False
         self.finish_reason = finish_reason
         self.mock_return_complete = mock_return_complete
+        self.mock_return_stream = mock_return_stream
 
-    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncGenerator[str, None]:
+    async def stream(
+        self,
+        messages: Sequence[Message],
+        temperature: float = 0,
+        tools: Sequence[ToolDefinition] = (),
+        tool_choice: ToolChoice = "auto",
+    ) -> AsyncGenerator[LlmStreamResponse, None]:
         self.calls.append(
             CompleteProviderCall(
-                messages=cast(list[TextMessage], list(messages)), tool_definitions=[], tool_choice=None
+                messages=cast(list[TextMessage], list(messages)), tool_definitions=list(tools), tool_choice=tool_choice
             )
         )
         try:
+            if self.mock_return_stream is not None:
+                current_return_stream, self.mock_return_stream = self.mock_return_stream[0], self.mock_return_stream[1:]
+                for i, return_stream in enumerate(current_return_stream):
+                    if self.error and i == self.error_after:
+                        raise self.error
+                    yield return_stream
+                    if i == 0 and self.gate:
+                        await self.gate.wait()
+                if self.error and self.error_after is None:
+                    raise self.error
             for i, token in enumerate(self.tokens):
                 if self.error and i == self.error_after:
                     raise self.error
-                yield token
+                yield TextStreamChunk(text=token)
                 if i == 0 and self.gate:
                     await self.gate.wait()  # simule une interruption de réseau
             if self.error and self.error_after is None:
@@ -201,8 +263,14 @@ class SpyLlmProvider:
         )
         return response
 
-    async def stream(self, messages: Sequence[Message], temperature: float = 0) -> AsyncGenerator[str, None]:
-        async for token in self._inner.stream(messages, temperature=temperature):
+    async def stream(
+        self,
+        messages: Sequence[Message],
+        temperature: float = 0,
+        tools: Sequence[ToolDefinition] = (),
+        tool_choice: ToolChoice = "auto",
+    ) -> AsyncGenerator[LlmStreamResponse, None]:
+        async for token in self._inner.stream(messages, temperature=temperature, tools=tools, tool_choice=tool_choice):
             yield token
 
     async def aclose(self) -> None:
