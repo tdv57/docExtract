@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { ToolReply } from '@/contract/events.generated';
 import { getToolMessageLabel, isKnownTool } from '@/service/MessageService';
 import type { ToolMessageT } from '@/types/chat';
+import { ToolReplyContent } from './tools/ToolReplyContent';
 import { TypingIndicator } from './TypingIndicator';
 
 type ToolMessagePropsT = {
@@ -37,9 +38,7 @@ function ToolMessageSuccess({ label, toolReply }: { label: string; toolReply: To
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p>{`${label} : succès`}</p>
-      <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
-        {JSON.stringify(toolReply, null, 2)}
-      </pre>
+      <ToolReplyContent toolReply={toolReply} />
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { deleteChat } from '@/api/Chat';
 import { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
 import type { ToolMessageT, ToolResultMessageT } from '@/types/chat';
 import type { ToolCallEvent, ToolResultEvent } from '@/contract/events.generated';
-import { makeJobPostingReply } from '@/test/fixture/jobPosting';
+import { makeJobPostingReply } from '@/test/fixture/tools/jobPosting';
 import { getUserMessage } from '@/test/fixture/message';
 
 vi.mock('../../api/ChatStream', () => ({
