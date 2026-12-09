@@ -81,7 +81,7 @@ async def _get_llm_response(llm_resume_provider: LlmProvider, filename: str, goa
                 )
                 for tc in m["tool_calls"]
             ]
-            messages.append(AssistantToolCallMessage(role=role, tool_calls=tool_calls))
+            messages.append(AssistantToolCallMessage(role=role, tool_calls=tool_calls, content=""))
         else:
             raise ValueError(f"Rôle inconnu : {role!r}")
 

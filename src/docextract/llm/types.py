@@ -32,6 +32,7 @@ class TextMessage(TypedDict):
 class AssistantToolCallMessage(TypedDict):
     role: Literal["assistant_tool_calls"]
     tool_calls: Sequence[ToolCall]
+    content: str
 
 
 class ToolMessage(TypedDict):
@@ -58,3 +59,27 @@ class LlmResponse:
     finish_reason: FinishReasonEnum | None
     usage: LlmUsage | None
     tool_calls: list[ToolCall] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ToolCallDeclarationStream:
+    tool_call_id: str
+    name: str
+
+
+@dataclass
+class ToolCallChunk:
+    tool_call_id: str
+    name: str
+    arguments: str
+
+
+ToolCallStream = ToolCall
+
+
+@dataclass(frozen=True)
+class TextStreamChunk:
+    text: str
+
+
+LlmStreamResponse = ToolCallDeclarationStream | ToolCallStream | TextStreamChunk

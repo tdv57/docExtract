@@ -114,7 +114,7 @@ async def test_prepare_context_with_system_prompt_too_large(user_message_2):
 
 
 async def test_prepare_context_with_registry_too_large(user_message_2):
-    tool = Tool(
+    tool = Tool[JobPosting](
         tool_definition=ToolDefinition(name="a" * 1_000, description="a" * 1_000, parameters=JobPosting),
         func=extract_job_posting,
         tool_reply=JobPostingReply,

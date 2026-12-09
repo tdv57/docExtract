@@ -62,6 +62,9 @@ strict = true
 files = ["src", "tests"]
 plugins = ["pydantic.mypy"]
 
+[tool.pydantic-mypy]
+init_typed=true
+
 [[tool.mypy.overrides]]
 module = "tests.*"
 disallow_untyped_defs = false

@@ -1,10 +1,11 @@
+import { parseStreamEvent } from '@/contract/events';
+import type { ChatEventData } from '@/contract/events.generated';
 import { EventStreamContentType, fetchEventSource } from '@microsoft/fetch-event-source';
-import type { ChatEventDataT } from '../types/chat';
 
 export async function chatStream(
   conversationId: string,
   message: string,
-  onEvent: (event: ChatEventDataT) => void,
+  onEvent: (event: ChatEventData) => void,
   signal?: AbortSignal,
 ): Promise<void> {
   await fetchEventSource('/api/chat', {
@@ -14,7 +15,8 @@ export async function chatStream(
     signal,
     openWhenHidden: true,
     onmessage(msg) {
-      onEvent(JSON.parse(msg.data) as ChatEventDataT);
+      const event = parseStreamEvent(JSON.parse(msg.data));
+      if (event) onEvent(event);
     },
     onerror(err) {
       throw err;

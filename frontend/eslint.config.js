@@ -7,6 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 
 export default defineConfig([
+  { ignores: ['src/contract/events.generated.ts'] },
   globalIgnores(['dist']),
   {
     files: ['**/*.{ts,tsx}'],

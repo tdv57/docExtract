@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '@testing-library/react';
-import { ChatInput } from '@/component/card/ChatInput';
+import { ChatInput } from '@/components/card/ChatInput';
 import { useState, type ComponentProps } from 'react';
 
 type Props = Omit<ComponentProps<typeof ChatInput>, 'input' | 'setInput'>;

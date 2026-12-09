@@ -3,6 +3,7 @@ import { ChatInput } from '../card/ChatInput';
 import { MessageList } from '../card/MessageList';
 import { Button } from '@/components/ui/button';
 import { SquarePen } from 'lucide-react';
+import { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
 
 export function Chat() {
   const {
@@ -39,7 +40,9 @@ export function Chat() {
           </p>
         )}
         <ChatInput
-          onSend={(message: string) => sendMessage({ role: 'user', content: message })}
+          onSend={(message: string) =>
+            sendMessage({ message: { type: TypeMessageEnumValue.USER, content: message } })
+          }
           isStreaming={isStreaming}
           onStop={stopMessage}
           input={input}

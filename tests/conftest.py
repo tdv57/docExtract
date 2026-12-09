@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from docextract.api.dependencies import get_tool_registry
 from docextract.core.config.settings import get_settings
 from docextract.main import app
 
@@ -22,6 +23,11 @@ def fake_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[Any, 
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def no_tools() -> None:
+    app.dependency_overrides[get_tool_registry] = lambda: []
 
 
 @pytest.fixture

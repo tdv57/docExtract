@@ -1,0 +1,585 @@
+{
+  "$defs": {
+    "ContextEvent": {
+      "properties": {
+        "type": {
+          "const": "context",
+          "default": "context",
+          "title": "Type",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "message"
+      ],
+      "title": "ContextEvent",
+      "type": "object"
+    },
+    "ContractTypeEnum": {
+      "enum": [
+        "CDI",
+        "CDD",
+        "FREELANCE",
+        "STAGE",
+        "ALTERNANCE",
+        "AUTRE"
+      ],
+      "title": "ContractTypeEnum",
+      "type": "string"
+    },
+    "CurrencyEnum": {
+      "enum": [
+        "EUR",
+        "USD",
+        "GBP",
+        "CHF",
+        "CAD"
+      ],
+      "title": "CurrencyEnum",
+      "type": "string"
+    },
+    "Done": {
+      "properties": {
+        "type": {
+          "const": "done",
+          "default": "done",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "Done",
+      "type": "object"
+    },
+    "Error": {
+      "properties": {
+        "type": {
+          "const": "error",
+          "default": "error",
+          "title": "Type",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "message"
+      ],
+      "title": "Error",
+      "type": "object"
+    },
+    "JobPosting": {
+      "properties": {
+        "title": {
+          "description": "Intitulé du poste tel qu'il apparaît dans l'annonce.",
+          "title": "Title",
+          "type": "string"
+        },
+        "company_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Nom de l'entreprise qui recrute, null si l'information n'est pas indiquée.",
+          "title": "Company Name"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lieu de travail du poste (ville, région ou pays, tel qu'indiqué dans l'annonce), null si l'information n'est pas indiquée.",
+          "title": "Location"
+        },
+        "contract_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContractTypeEnum"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Type de contrat de travail proposé, null si l'information n'est pas indiquée."
+        },
+        "remote_policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemotePolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Politique de télétravail du poste, null si l'information n'est pas indiquée."
+        },
+        "salary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Salary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Rémunération proposée par l'annonce, null si aucun salaire n'est indiqué."
+        },
+        "experience_min_years": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Nombre minimum d'années d'expérience demandé. Pour « 3 à 5 ans », renseigner 3 ; pour « 5 ans minimum » ou « 5 ans d'expérience », renseigner 5. null si l'information n'est pas indiquée.",
+          "title": "Experience Min Years"
+        },
+        "experience_max_years": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Nombre maximum d'années d'expérience demandé. Pour « 3 à 5 ans », renseigner 5 ; null si aucune borne maximale n'est indiquée.",
+          "title": "Experience Max Years"
+        },
+        "required_skills": {
+          "description": "Compétences exigées ou indispensables d'après l'annonce (technologies, outils, savoir-faire). Intitulés courts, sans phrases. Liste vide s'il n'y en a pas.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Skills",
+          "type": "array"
+        },
+        "nice_to_have_skills": {
+          "description": "Compétences présentées comme un plus, souhaitées ou appréciées d'après l'annonce. Intitulés courts, sans doublon avec required_skills. Liste vide s'il n'y en a pas.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Nice To Have Skills",
+          "type": "array"
+        },
+        "benefits": {
+          "description": "Avantages proposés par l'annonce (tickets restaurant, mutuelle, RTT, etc.), sous forme d'intitulés courts. Liste vide s'il n'y en a pas.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Benefits",
+          "type": "array"
+        },
+        "summary": {
+          "description": "Résumé de l'annonce en 300 caractères maximum, en français même si l'annonce est dans une autre langue.",
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "required_languages": {
+          "description": "Langues exigées pour le poste, avec le niveau s'il est précisé (par exemple « Anglais (courant) »). Liste vide s'il n'y en a pas.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Languages",
+          "type": "array"
+        },
+        "deadline": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Date limite de candidature au format ISO AAAA-MM-JJ. null si l'annonce n'en indique pas ou si l'année ne peut pas être déterminée.",
+          "title": "Deadline"
+        },
+        "start_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Date de prise de poste souhaitée par l'entreprise, au format ISO AAAA-MM-JJ. Si seul le mois est indiqué (« septembre 2027 »), renseigner le premier jour du mois. null si l'annonce n'indique rien, ou si la date ne peut pas être déterminée (par exemple « dès que possible », ou une date sans année).",
+          "title": "Start Date"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "url de l'annonce uniquement si l'URL apparaît explicitement dans le texte, null si la source n'est pas indiquée",
+          "title": "Source Url"
+        }
+      },
+      "required": [
+        "title",
+        "company_name",
+        "location",
+        "contract_type",
+        "remote_policy",
+        "salary",
+        "experience_min_years",
+        "experience_max_years",
+        "required_skills",
+        "nice_to_have_skills",
+        "benefits",
+        "summary",
+        "required_languages",
+        "deadline",
+        "start_date",
+        "source_url"
+      ],
+      "title": "JobPosting",
+      "type": "object"
+    },
+    "JobPostingReply": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "job_posting",
+          "default": "job_posting",
+          "title": "Type",
+          "type": "string"
+        },
+        "content": {
+          "$ref": "#/$defs/JobPosting"
+        }
+      },
+      "required": [
+        "type",
+        "content"
+      ],
+      "title": "JobPostingReply",
+      "type": "object"
+    },
+    "RemotePolicy": {
+      "properties": {
+        "work_mode": {
+          "$ref": "#/$defs/WorkModeEnum",
+          "description": "Mode de travail du poste d'après l'annonce : sur site, hybride ou en télétravail complet."
+        },
+        "remote_days_per_week": {
+          "anyOf": [
+            {
+              "maximum": 7,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Nombre de jours de télétravail par semaine d'après l'annonce. À renseigner uniquement si le poste est hybride, null si l'information n'est pas indiquée.",
+          "title": "Remote Days Per Week"
+        }
+      },
+      "required": [
+        "work_mode",
+        "remote_days_per_week"
+      ],
+      "title": "RemotePolicy",
+      "type": "object"
+    },
+    "Salary": {
+      "properties": {
+        "min_salary": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Salaire minimum indiqué dans l'annonce. Si l'annonce donne un montant unique, le reporter aussi dans max_salary. null si l'information n'est pas indiquée.",
+          "title": "Min Salary"
+        },
+        "max_salary": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Salaire maximum indiqué dans l'annonce. Si l'annonce donne un montant unique, le reporter aussi dans min_salary. null si l'information n'est pas indiquée.",
+          "title": "Max Salary"
+        },
+        "salary_period": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SalaryPeriodEnum"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Période à laquelle se rapportent les montants de l'annonce (par exemple annuel, mensuel ou journalier). null si l'information n'est pas indiquée."
+        },
+        "salary_currency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CurrencyEnum"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Devise du salaire indiquée dans l'annonce (code ISO 4217). null si l'information n'est pas indiquée."
+        }
+      },
+      "required": [
+        "min_salary",
+        "max_salary",
+        "salary_period",
+        "salary_currency"
+      ],
+      "title": "Salary",
+      "type": "object"
+    },
+    "SalaryPeriodEnum": {
+      "enum": [
+        "YEAR",
+        "DAY",
+        "MONTH",
+        "HOUR"
+      ],
+      "title": "SalaryPeriodEnum",
+      "type": "string"
+    },
+    "TextDelta": {
+      "properties": {
+        "type": {
+          "const": "text_delta",
+          "default": "text_delta",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "TextDelta",
+      "type": "object"
+    },
+    "ToolCallEvent": {
+      "properties": {
+        "type": {
+          "const": "tool_call",
+          "default": "tool_call",
+          "title": "Type",
+          "type": "string"
+        },
+        "tool_calls": {
+          "items": {
+            "$ref": "#/$defs/ToolIdentifier"
+          },
+          "minItems": 1,
+          "title": "Tool Calls",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "tool_calls"
+      ],
+      "title": "ToolCallEvent",
+      "type": "object"
+    },
+    "ToolIdentifier": {
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "ToolIdentifier",
+      "type": "object"
+    },
+    "ToolResultErrorEvent": {
+      "properties": {
+        "type": {
+          "const": "tool_result",
+          "default": "tool_result",
+          "title": "Type",
+          "type": "string"
+        },
+        "success": {
+          "const": false,
+          "default": false,
+          "title": "Success",
+          "type": "boolean"
+        },
+        "tool_identifier": {
+          "$ref": "#/$defs/ToolIdentifier"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "success",
+        "tool_identifier",
+        "message"
+      ],
+      "title": "ToolResultErrorEvent",
+      "type": "object"
+    },
+    "ToolResultEvent": {
+      "discriminator": {
+        "mapping": {
+          "false": "#/$defs/ToolResultErrorEvent",
+          "true": "#/$defs/ToolResultSuccessEvent"
+        },
+        "propertyName": "success"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ToolResultErrorEvent"
+        },
+        {
+          "$ref": "#/$defs/ToolResultSuccessEvent"
+        }
+      ]
+    },
+    "ToolResultSuccessEvent": {
+      "properties": {
+        "type": {
+          "const": "tool_result",
+          "default": "tool_result",
+          "title": "Type",
+          "type": "string"
+        },
+        "success": {
+          "const": true,
+          "default": true,
+          "title": "Success",
+          "type": "boolean"
+        },
+        "tool_identifier": {
+          "$ref": "#/$defs/ToolIdentifier"
+        },
+        "tool_reply": {
+          "discriminator": {
+            "mapping": {
+              "job_posting": "#/$defs/JobPostingReply"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/JobPostingReply"
+            }
+          ],
+          "title": "Tool Reply"
+        }
+      },
+      "required": [
+        "type",
+        "success",
+        "tool_identifier",
+        "tool_reply"
+      ],
+      "title": "ToolResultSuccessEvent",
+      "type": "object"
+    },
+    "WorkModeEnum": {
+      "enum": [
+        "ON_SITE",
+        "REMOTE",
+        "HYBRID"
+      ],
+      "title": "WorkModeEnum",
+      "type": "string"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "context": "#/$defs/ContextEvent",
+      "done": "#/$defs/Done",
+      "error": "#/$defs/Error",
+      "text_delta": "#/$defs/TextDelta",
+      "tool_call": "#/$defs/ToolCallEvent",
+      "tool_result": "#/$defs/ToolResultEvent"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/TextDelta"
+    },
+    {
+      "$ref": "#/$defs/Done"
+    },
+    {
+      "$ref": "#/$defs/Error"
+    },
+    {
+      "$ref": "#/$defs/ContextEvent"
+    },
+    {
+      "$ref": "#/$defs/ToolResultEvent"
+    },
+    {
+      "$ref": "#/$defs/ToolCallEvent"
+    }
+  ]
+}

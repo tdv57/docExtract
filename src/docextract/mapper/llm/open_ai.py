@@ -106,6 +106,7 @@ def map_messages_to_open_ai_messages(messages: Sequence[Message]) -> list[ChatCo
                 ChatCompletionAssistantMessageParam(
                     role="assistant",
                     tool_calls=[map_tool_call_to_open_ai_tool_call(tool_call) for tool_call in message["tool_calls"]],
+                    content=message["content"],
                 )
             )
         else:
