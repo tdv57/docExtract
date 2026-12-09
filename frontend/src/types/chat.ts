@@ -1,28 +1,30 @@
-import type { RoleEnum } from '../enums/RoleEnum';
+import type { ToolIdentifier, ToolReply } from '@/contract/events.generated';
+import type { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
 
-export type TextDeltaT = {
-  type: 'text_delta';
-  text: string;
+export type ToolResultMessageSuccessT = {
+  success: true;
+  toolReply: ToolReply;
 };
 
-export type DoneT = {
-  type: 'done';
-};
-
-export type ErrorT = {
-  type: 'error';
+export type ToolResultMessageErrorT = {
+  success: false;
   message: string;
 };
 
-export type ContextEventT = {
-  type: 'context';
-  message: string;
+export type ToolResultMessageT = ToolResultMessageErrorT | ToolResultMessageSuccessT;
+
+export type ToolMessageT = {
+  type: typeof TypeMessageEnumValue.TOOL;
+  toolCall: ToolIdentifier;
+  toolResult: ToolResultMessageT | undefined;
 };
 
-export type ChatEventDataT = TextDeltaT | DoneT | ErrorT | ContextEventT;
+export type TextMessageT = {
+  type: typeof TypeMessageEnumValue.USER | typeof TypeMessageEnumValue.ASSISTANT;
+  content: string;
+};
 
 export type MessageT = {
   id: string;
-  role: RoleEnum;
-  content: string;
+  message: TextMessageT | ToolMessageT;
 };

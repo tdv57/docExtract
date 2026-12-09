@@ -2,10 +2,14 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { chatStream } from '../../api/ChatStream';
 import { ChatMessageTypeEnumValue } from '../../enums/ChatMessageTypeEnum';
 import { renderHook } from '@testing-library/react';
-import { useChat } from '../../hook/useChat';
+import { TOOL_CALL_ERROR_FROM_STREAM, TOOL_CALL_NO_RESULT, useChat } from '../../hook/useChat';
 import { act } from 'react';
-import { RoleEnumValue } from '../../enums/RoleEnum';
 import { deleteChat } from '@/api/Chat';
+import { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
+import type { ToolMessageT, ToolResultMessageT } from '@/types/chat';
+import type { ToolCallEvent, ToolResultEvent } from '@/contract/events.generated';
+import { makeJobPostingReply } from '@/test/fixture/jobPosting';
+import { getUserMessage } from '@/test/fixture/message';
 
 vi.mock('../../api/ChatStream', () => ({
   chatStream: vi.fn(),
@@ -17,12 +21,6 @@ vi.mock('../../api/Chat', () => ({
 }));
 
 const mockedDeleteChat = vi.mocked(deleteChat);
-
-const getUserMessage = (content: string) => ({
-  id: 'test',
-  role: RoleEnumValue.USER,
-  content,
-});
 
 beforeEach(() => {
   mockedChatStream.mockReset();
@@ -39,15 +37,19 @@ it('Doit répondre correctement au message si tout est valide', async () => {
 
   await act(async () =>
     result.current.sendMessage({
-      role: RoleEnumValue.USER,
-      content: '   Salut   ',
+      message: {
+        type: TypeMessageEnumValue.USER,
+        content: '   Salut   ',
+      },
     }),
   );
 
   expect(result.current.messages.length).toBe(2);
   expect(result.current.messages).toEqual([
-    expect.objectContaining({ role: RoleEnumValue.USER, content: 'Salut' }),
-    expect.objectContaining({ role: RoleEnumValue.ASSISTANT, content: 'Bonjour' }),
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({
+      message: { type: TypeMessageEnumValue.ASSISTANT, content: 'Bonjour' },
+    }),
   ]);
   expect(mockedChatStream).toHaveBeenCalledWith(
     expect.any(String),
@@ -60,9 +62,10 @@ it('Doit répondre correctement au message si tout est valide', async () => {
 it('Doit appeler chatstream avec le même conversationId', async () => {
   const { result } = renderHook(() => useChat());
 
-  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
+  const message = { type: TypeMessageEnumValue.USER, content: 'Salut' };
+  await act(async () => result.current.sendMessage({ message }));
 
-  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
+  await act(async () => result.current.sendMessage({ message }));
 
   expect(mockedChatStream.mock.calls[0][0]).toBe(mockedChatStream.mock.calls[1][0]);
 });
@@ -130,7 +133,9 @@ it('Doit renseigner un message de notification si il y en a un', async () => {
 
   const { result } = renderHook(() => useChat());
 
-  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
 
   expect(result.current.messages.length).toBe(2);
   expect(result.current.notice).toBe('context message');
@@ -144,10 +149,78 @@ it("Doit renvoyer une erreur sans message si l'assistant n'a pas répondu", asyn
 
   const { result } = renderHook(() => useChat());
 
-  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
 
   expect(result.current.error).toBe('error message');
   expect(result.current.messages).toEqual([]);
+  expect(result.current.input).toBe('Salut');
+});
+
+it('Doit remettre la question dans l’input et la retirer des messages si on stoppe sans réponse', async () => {
+  mockedChatStream.mockImplementation(
+    async (_id: string, _message: string, _onEvent, signal?: AbortSignal) => {
+      await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()));
+    },
+  );
+
+  const { result } = renderHook(() => useChat());
+
+  let sending: Promise<void>;
+  act(() => {
+    sending = result.current.sendMessage(getUserMessage('Bonjour'));
+  });
+  act(() => result.current.stopMessage());
+  await act(async () => {
+    await sending;
+  });
+
+  expect(result.current.messages).toEqual([]);
+  expect(result.current.input).toBe('Bonjour');
+});
+
+it('Ne doit pas remettre la question dans l’input si un outil a été appelé sans texte', async () => {
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent({ type: 'tool_call', tool_calls: [{ id: 't1', name: 'extract_job_posting' }] });
+    onEvent({ type: ChatMessageTypeEnumValue.ERROR, message: 'error message' });
+  });
+
+  const { result } = renderHook(() => useChat());
+
+  await act(async () => result.current.sendMessage(getUserMessage('Salut')));
+
+  expect(result.current.input).toBe('');
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({
+      message: expect.objectContaining({ type: TypeMessageEnumValue.TOOL }),
+    }),
+  ]);
+});
+
+it('Ne doit pas remettre l’ancienne question dans l’input après un reset pendant le flux', async () => {
+  mockedChatStream.mockImplementation(
+    async (_id: string, _message: string, _onEvent, signal?: AbortSignal) => {
+      await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()));
+    },
+  );
+
+  const { result } = renderHook(() => useChat());
+
+  let sending: Promise<void>;
+  act(() => {
+    sending = result.current.sendMessage(getUserMessage('Bonjour'));
+  });
+  act(() => {
+    result.current.resetConversation();
+  });
+  await act(async () => {
+    await sending;
+  });
+
+  expect(result.current.messages).toEqual([]);
+  expect(result.current.input).toBe('');
 });
 
 it("Doit renvoyer une erreur avec les messages si l'assistant a répondu partiellement", async () => {
@@ -160,12 +233,16 @@ it("Doit renvoyer une erreur avec les messages si l'assistant a répondu partiel
 
   const { result } = renderHook(() => useChat());
 
-  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
 
   expect(result.current.error).toBe('error message');
   expect(result.current.messages).toEqual([
-    expect.objectContaining({ role: RoleEnumValue.USER, content: 'Salut' }),
-    expect.objectContaining({ role: RoleEnumValue.ASSISTANT, content: 'Bonjour' }),
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({
+      message: { type: TypeMessageEnumValue.ASSISTANT, content: 'Bonjour' },
+    }),
   ]);
 });
 
@@ -175,14 +252,18 @@ it("Doit rattraper l'erreur de chatStream et renvoyer une erreur sans message", 
   });
 
   const { result } = renderHook(() => useChat());
-  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: 'Salut' }));
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
   expect(result.current.error).toBe(`Erreur HTTP 500: error`);
   expect(result.current.isStreaming).toBe(false);
 });
 
 it('Ne doit pas appeler chatstream si le content est vide', async () => {
   const { result } = renderHook(() => useChat());
-  await act(async () => result.current.sendMessage({ role: RoleEnumValue.USER, content: '     ' }));
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: '     ' } }),
+  );
   expect(mockedChatStream).toHaveBeenCalledTimes(0);
 });
 
@@ -236,19 +317,6 @@ it("Doit remettre les messages de contexte et d'erreur à 0 au second message", 
   expect(result.current.notice).toBe('');
 });
 
-it("Ne doit pas générer de message d'erreur sur un AbortError", async () => {
-  const abortController = new AbortController();
-  mockedChatStream.mockImplementation(async () => {
-    abortController.abort();
-  });
-
-  const { result } = renderHook(() => useChat());
-
-  await act(async () => result.current.sendMessage(getUserMessage('Salut')));
-  expect(result.current.error).toBe('');
-  expect(abortController.signal.aborted).toBe(true);
-});
-
 it('Doit vider messages, error, notice et input sur un reset', async () => {
   mockedChatStream.mockResolvedValue(undefined);
   const { result } = renderHook(() => useChat());
@@ -282,11 +350,9 @@ it('Doit stopper le stream en cours avant de réinitialiser', async () => {
   let abortSignal: AbortSignal | undefined;
   mockedChatStream.mockImplementation(
     (_id, _message, _onEvent, signal) =>
-      new Promise<void>((_resolve, reject) => {
+      new Promise<void>((resolve) => {
         abortSignal = signal;
-        abortSignal?.addEventListener('abort', () => {
-          reject(new DOMException('Aborted', 'AbortError'));
-        });
+        abortSignal?.addEventListener('abort', () => resolve());
       }),
   );
 
@@ -329,4 +395,422 @@ it('Doit tout vider même si deleteChat échoue', async () => {
   expect(result.current.notice).toBe('');
   expect(result.current.input).toBe('');
   expect(mockedDeleteChat).toHaveBeenCalledTimes(1);
+});
+
+it('Doit ajouter le toolCall sans tool result', async () => {
+  const toolChatEvent: ToolCallEvent = {
+    type: 'tool_call',
+    tool_calls: [{ id: 'test', name: 'test' }],
+  };
+
+  const toolCallExpected: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test', name: 'test' },
+    toolResult: { success: false, message: TOOL_CALL_NO_RESULT },
+  };
+
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent(toolChatEvent);
+    onEvent({ type: ChatMessageTypeEnumValue.DONE });
+  });
+
+  const { result } = renderHook(() => useChat());
+
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({ message: { ...toolCallExpected } }),
+  ]);
+});
+
+it('Doit mettre à jour le toolCall avec le toolResult qui a réussi', async () => {
+  const toolChatEvent: ToolCallEvent = {
+    type: 'tool_call',
+    tool_calls: [{ id: 'test', name: 'test' }],
+  };
+
+  const toolResultEvent: ToolResultEvent = {
+    type: 'tool_result',
+    success: true,
+    tool_identifier: { id: 'test', name: 'test' },
+    tool_reply: makeJobPostingReply(),
+  };
+
+  const toolResultExpected: ToolResultMessageT = {
+    success: true,
+    toolReply: makeJobPostingReply(),
+  };
+
+  const toolCallExpected: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test', name: 'test' },
+    toolResult: toolResultExpected,
+  };
+
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent(toolChatEvent);
+    onEvent(toolResultEvent);
+    onEvent({ type: ChatMessageTypeEnumValue.DONE });
+  });
+
+  const { result } = renderHook(() => useChat());
+
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({ message: { ...toolCallExpected } }),
+  ]);
+});
+
+it('Doit mettre à jour le toolCall avec le toolResult qui a raté', async () => {
+  const toolChatEvent: ToolCallEvent = {
+    type: 'tool_call',
+    tool_calls: [{ id: 'test', name: 'test' }],
+  };
+
+  const toolResultEvent: ToolResultEvent = {
+    type: 'tool_result',
+    success: false,
+    tool_identifier: { id: 'test', name: 'test' },
+    message: 'boom',
+  };
+
+  const toolResultExpected: ToolResultMessageT = {
+    success: false,
+    message: 'boom',
+  };
+
+  const toolCallExpected: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test', name: 'test' },
+    toolResult: toolResultExpected,
+  };
+
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent(toolChatEvent);
+    onEvent(toolResultEvent);
+    onEvent({ type: ChatMessageTypeEnumValue.DONE });
+  });
+
+  const { result } = renderHook(() => useChat());
+
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({ message: { ...toolCallExpected } }),
+  ]);
+});
+
+it("Doit pas lancer d'erreurs si le toolCall est pas trouvé", async () => {
+  const toolChatEvent: ToolCallEvent = {
+    type: 'tool_call',
+    tool_calls: [{ id: 'test', name: 'test' }],
+  };
+
+  const toolResultEvent: ToolResultEvent = {
+    type: 'tool_result',
+    success: true,
+    tool_identifier: { id: 'test2', name: 'test' },
+    tool_reply: makeJobPostingReply(),
+  };
+
+  const toolCallExpected: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test', name: 'test' },
+    toolResult: { success: false, message: TOOL_CALL_NO_RESULT },
+  };
+
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent(toolChatEvent);
+    onEvent(toolResultEvent);
+    onEvent({ type: ChatMessageTypeEnumValue.DONE });
+  });
+
+  const { result } = renderHook(() => useChat());
+
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({ message: { ...toolCallExpected } }),
+  ]);
+});
+
+it('Doit mettre à jour les messages pour un cycle complet', async () => {
+  const toolChatEvent: ToolCallEvent = {
+    type: 'tool_call',
+    tool_calls: [{ id: 'test', name: 'test' }],
+  };
+
+  const toolResultEvent: ToolResultEvent = {
+    type: 'tool_result',
+    success: true,
+    tool_identifier: { id: 'test', name: 'test' },
+    tool_reply: makeJobPostingReply(),
+  };
+
+  const toolResultExpected: ToolResultMessageT = {
+    success: true,
+    toolReply: makeJobPostingReply(),
+  };
+
+  const toolCallExpected: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test', name: 'test' },
+    toolResult: toolResultExpected,
+  };
+
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent({ type: 'text_delta', text: 'Salut à toi' });
+    onEvent(toolChatEvent);
+    onEvent(toolResultEvent);
+    onEvent({ type: 'text_delta', text: 'Bonjour' });
+    onEvent({ type: ChatMessageTypeEnumValue.DONE });
+  });
+
+  const { result } = renderHook(() => useChat());
+
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({
+      message: { type: TypeMessageEnumValue.ASSISTANT, content: 'Salut à toi' },
+    }),
+    expect.objectContaining({ message: { ...toolCallExpected } }),
+    expect.objectContaining({
+      message: { type: TypeMessageEnumValue.ASSISTANT, content: 'Bonjour' },
+    }),
+  ]);
+});
+
+it('Doit mettre à jour plusieurs appels de tool call', async () => {
+  const toolChatEvent: ToolCallEvent = {
+    type: 'tool_call',
+    tool_calls: [
+      { id: 'test1', name: 'test1' },
+      { id: 'test2', name: 'test2' },
+    ],
+  };
+
+  const toolResultEvent1: ToolResultEvent = {
+    type: 'tool_result',
+    success: true,
+    tool_identifier: { id: 'test1', name: 'test1' },
+    tool_reply: makeJobPostingReply(),
+  };
+
+  const toolResultEvent2: ToolResultEvent = {
+    type: 'tool_result',
+    success: true,
+    tool_identifier: { id: 'test2', name: 'test2' },
+    tool_reply: makeJobPostingReply({ title: 'test' }),
+  };
+
+  const toolResultExpected1: ToolResultMessageT = {
+    success: true,
+    toolReply: makeJobPostingReply(),
+  };
+
+  const toolResultExpected2: ToolResultMessageT = {
+    success: true,
+    toolReply: makeJobPostingReply({ title: 'test' }),
+  };
+
+  const toolCallExpected1: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test1', name: 'test1' },
+    toolResult: toolResultExpected1,
+  };
+
+  const toolCallExpected2: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test2', name: 'test2' },
+    toolResult: toolResultExpected2,
+  };
+
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent(toolChatEvent);
+    onEvent(toolResultEvent2);
+    onEvent(toolResultEvent1);
+    onEvent({ type: ChatMessageTypeEnumValue.DONE });
+  });
+
+  const { result } = renderHook(() => useChat());
+
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({ message: toolCallExpected1 }),
+    expect.objectContaining({ message: toolCallExpected2 }),
+  ]);
+});
+
+it("Doit indiquer appel interrompu si le toolCall n'a pas eu son result lors de l'interruption du stream", async () => {
+  const toolChatEvent: ToolCallEvent = {
+    type: 'tool_call',
+    tool_calls: [
+      { id: 'test1', name: 'test1' },
+      { id: 'test2', name: 'test2' },
+    ],
+  };
+  const toolCallExpected1: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test1', name: 'test1' },
+    toolResult: { success: false, message: 'Appel interrompu' },
+  };
+  const toolCallExpected2: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test2', name: 'test2' },
+    toolResult: { success: false, message: 'Appel interrompu' },
+  };
+  mockedChatStream.mockImplementation(
+    async (_id: string, _message: string, onEvent, signal?: AbortSignal) => {
+      onEvent(toolChatEvent);
+      await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()));
+    },
+  );
+
+  const { result } = renderHook(() => useChat());
+
+  let sending: Promise<void>;
+  act(() => {
+    sending = result.current.sendMessage(getUserMessage('Salut'));
+  });
+
+  const toolBefore = result.current.messages[1];
+  act(() => result.current.stopMessage());
+  await act(async () => {
+    await sending;
+  });
+
+  expect(toolBefore.message).toEqual(expect.objectContaining({ toolResult: undefined }));
+  expect(result.current.messages[1]).not.toBe(toolBefore);
+  expect(result.current.messages[1].message).not.toBe(toolBefore.message);
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({ message: toolCallExpected1 }),
+    expect.objectContaining({ message: toolCallExpected2 }),
+  ]);
+});
+
+it("Doit indiquer erreur lors de l'appel si on reçoit un chatEventData Error", async () => {
+  const toolChatEvent: ToolCallEvent = {
+    type: 'tool_call',
+    tool_calls: [
+      { id: 'test1', name: 'test1' },
+      { id: 'test2', name: 'test2' },
+    ],
+  };
+
+  const toolCallExpected1: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test1', name: 'test1' },
+    toolResult: { success: false, message: TOOL_CALL_ERROR_FROM_STREAM },
+  };
+  const toolCallExpected2: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test2', name: 'test2' },
+    toolResult: { success: false, message: TOOL_CALL_ERROR_FROM_STREAM },
+  };
+
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent(toolChatEvent);
+    onEvent({ type: ChatMessageTypeEnumValue.ERROR, message: 'Boom' });
+  });
+
+  const { result } = renderHook(() => useChat());
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
+
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({ message: toolCallExpected1 }),
+    expect.objectContaining({ message: toolCallExpected2 }),
+  ]);
+});
+
+it("Doit indiquer erreur lors de l'appel si il y a une erreur non expectée durant le stream", async () => {
+  const toolChatEvent: ToolCallEvent = {
+    type: 'tool_call',
+    tool_calls: [
+      { id: 'test1', name: 'test1' },
+      { id: 'test2', name: 'test2' },
+    ],
+  };
+
+  const toolCallExpected1: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test1', name: 'test1' },
+    toolResult: { success: false, message: TOOL_CALL_ERROR_FROM_STREAM },
+  };
+  const toolCallExpected2: ToolMessageT = {
+    type: TypeMessageEnumValue.TOOL,
+    toolCall: { id: 'test2', name: 'test2' },
+    toolResult: { success: false, message: TOOL_CALL_ERROR_FROM_STREAM },
+  };
+
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent(toolChatEvent);
+    throw new Error('Boom');
+  });
+
+  const { result } = renderHook(() => useChat());
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
+
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+    expect.objectContaining({ message: toolCallExpected1 }),
+    expect.objectContaining({ message: toolCallExpected2 }),
+  ]);
+});
+
+it('Doit indiquer aucun résultat reçu si le stream se termine normalement sans tool_result', async () => {
+  const toolChatEvent: ToolCallEvent = {
+    type: 'tool_call',
+    tool_calls: [
+      { id: 'test1', name: 'test1' },
+      { id: 'test2', name: 'test2' },
+    ],
+  };
+  const toolResultEvent: ToolResultEvent = {
+    type: 'tool_result',
+    tool_identifier: { id: 'test1', name: 'test1' },
+    success: true,
+    tool_reply: makeJobPostingReply(),
+  };
+
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent(toolChatEvent);
+    onEvent(toolResultEvent);
+    onEvent({ type: ChatMessageTypeEnumValue.DONE });
+  });
+
+  const { result } = renderHook(() => useChat());
+  await act(async () =>
+    result.current.sendMessage({ message: { type: TypeMessageEnumValue.USER, content: 'Salut' } }),
+  );
+
+  const [, tool1, tool2] = result.current.messages;
+  expect((tool1.message as ToolMessageT).toolResult).toEqual(
+    expect.objectContaining({ success: true }),
+  );
+  expect((tool2.message as ToolMessageT).toolResult).toEqual({
+    success: false,
+    message: TOOL_CALL_NO_RESULT,
+  });
+  expect(result.current.error).toBe('');
 });
