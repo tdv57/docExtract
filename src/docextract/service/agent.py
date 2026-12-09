@@ -252,7 +252,11 @@ def _finalize(
             details,
         )
     else:
-        logger.info("Tool calls succeeded after %d attempts and %d tool outcomes", number_attempt, len(tool_success))
+        logger.info(
+            "Agent turn finished after %d tool call round(s) and %d tool outcome(s)",
+            number_attempt - 1,
+            len(tool_success),
+        )
     _raise_if_result_wrong(llm_response_text, tool_errors, tool_success)
     replies: list[ToolSuccessReply | TextReply] = [*tool_success]
     if llm_response_text.strip() != "":
@@ -279,7 +283,11 @@ def _finalize_stream(
             details,
         )
     else:
-        logger.info("Tool calls succeeded after %d attempts and %d tool outcomes", number_attempt, len(tool_success))
+        logger.info(
+            "Agent turn finished after %d tool call round(s) and %d tool outcome(s)",
+            number_attempt - 1,
+            len(tool_success),
+        )
     if llm_response_text.strip() != "":
         turn_messages.append(TextMessage(role="assistant", content=llm_response_text))
 
