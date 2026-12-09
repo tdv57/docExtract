@@ -49,6 +49,7 @@ async def test_stream_chat_error_mid_stream():
             provider,
             resume_provider,
             TextMessage(role="system", content="system"),
+            [],
             1000,
             0.6,
             0.3,
@@ -63,6 +64,7 @@ async def test_stream_chat_error_mid_stream():
             provider,
             resume_provider,
             TextMessage(role="system", content="system"),
+            [],
             1000,
             0.6,
             0.3,
@@ -101,6 +103,7 @@ async def test_interruption_closes_provider():
         provider,
         resume_provider,
         TextMessage(role="system", content="system"),
+        [],
         1000,
         0.6,
         0.3,
@@ -128,7 +131,9 @@ async def test_message_too_large_trigger_single_error(system_message):
     huge_message = get_message_with_n_tokens(n_tokens=1000, role="user", tag="huge")
     events = [
         event
-        async for event in stream_chat(huge_message, "c1", provider, resume_provider, system_message, 1000, 0.6, 0.3, 5)
+        async for event in stream_chat(
+            huge_message, "c1", provider, resume_provider, system_message, [], 1000, 0.6, 0.3, 5
+        )
     ]
 
     assert len(events) == 1
@@ -161,7 +166,9 @@ async def test_truncation_emits_context_event_before_deltas(system_message, user
 
     events: list[TextDelta | Done | Error | ContextEvent | ToolResultEvent | ToolCallEvent] = [
         event
-        async for event in stream_chat(user_message, "c1", provider, resume_provider, system_message, 1000, 1.0, 1.0, 5)
+        async for event in stream_chat(
+            user_message, "c1", provider, resume_provider, system_message, [], 1000, 1.0, 1.0, 5
+        )
     ]
     expected_types: list[type] = [ContextEvent, TextDelta, TextDelta, Done]
     assert [type(e) for e in events] == expected_types
@@ -179,7 +186,9 @@ async def test_no_context_event_under_limit(system_message, user_message):
 
     events = [
         event
-        async for event in stream_chat(user_message, "c1", provider, resume_provider, system_message, 1000, 0.6, 0.3, 5)
+        async for event in stream_chat(
+            user_message, "c1", provider, resume_provider, system_message, [], 1000, 0.6, 0.3, 5
+        )
     ]
 
     assert [type(e) for e in events] == [TextDelta, TextDelta, Done]
@@ -191,7 +200,9 @@ async def test_unexpected_error_yield_error_log_and_return(caplog, user_message,
 
     events = [
         event
-        async for event in stream_chat(user_message, "c1", provider, resume_provider, system_message, 1000, 0.6, 0.3, 5)
+        async for event in stream_chat(
+            user_message, "c1", provider, resume_provider, system_message, [], 1000, 0.6, 0.3, 5
+        )
     ]
 
     assert events == [TextDelta(text="Bon"), Error(message="Erreur serveur")]
@@ -203,7 +214,9 @@ async def test_unexpected_doc_extract_error_yield_error_log_and_return(user_mess
 
     events = [
         event
-        async for event in stream_chat(user_message, "c1", provider, resume_provider, system_message, 1000, 0.6, 0.3, 5)
+        async for event in stream_chat(
+            user_message, "c1", provider, resume_provider, system_message, [], 1000, 0.6, 0.3, 5
+        )
     ]
 
     assert events == [TextDelta(text="Bon"), Error(message="Erreur serveur")]
@@ -238,7 +251,9 @@ async def test_stream_remember_messages(user_message, system_message):
 
     [
         event
-        async for event in stream_chat(user_message, "c1", provider, resume_provider, system_message, 1000, 0.6, 0.3, 5)
+        async for event in stream_chat(
+            user_message, "c1", provider, resume_provider, system_message, [], 1000, 0.6, 0.3, 5
+        )
     ]
 
     assert [message["role"] for message in provider.calls[1].messages] == [

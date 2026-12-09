@@ -4,17 +4,21 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 from tests.fake_llm import FakeProvider, use_fake_llm_provider
 from tests.llm_helper import get_message_with_n_tokens
 
+from docextract.api.dependencies import get_tool_registry
 from docextract.api.schemas.chat import ChatRequest
 from docextract.core.config.settings import get_settings
 from docextract.enums.sse_event_enum import SseEventEnum
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
-from docextract.llm.types import TextMessage
+from docextract.llm.types import TextMessage, ToolDefinition
+from docextract.main import app
+from docextract.models.agent import ToolSuccessReply
 from docextract.service.history import _HISTORY, History
+from docextract.tools.types import Tool
 
 
 @pytest.fixture(autouse=True)
@@ -66,6 +70,33 @@ def test_chat_streams_deltas_then_done(client: TestClient):
         ("chat", {"type": "text_delta", "text": "jour"}),
         ("chat", {"type": "done"}),
     ]
+
+
+class FakeToolArgs(BaseModel):
+    value: str
+
+
+def fake_tool_func(arguments_json: str) -> FakeToolArgs:
+    return FakeToolArgs.model_validate_json(arguments_json)
+
+
+def fake_tool_reply(*, content: FakeToolArgs) -> ToolSuccessReply:
+    raise NotImplementedError
+
+
+def test_chat_passes_tool_registry_to_llm(client: TestClient):
+    fake_tool = Tool[FakeToolArgs](
+        tool_definition=ToolDefinition(name="fake_tool", description="Outil de test", parameters=FakeToolArgs),
+        func=fake_tool_func,
+        tool_reply=fake_tool_reply,
+    )
+    app.dependency_overrides[get_tool_registry] = lambda: [fake_tool]
+    provider = FakeProvider(["Bon", "jour"])
+    use_fake_llm_provider(provider, FakeProvider(["Rés", "umé"]))
+
+    post_chat(client)
+
+    assert provider.calls[0].tool_definitions == [fake_tool.tool_definition]
 
 
 def test_chat_streams_error(client: TestClient):

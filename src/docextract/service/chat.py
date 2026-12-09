@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
+from typing import Any
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
@@ -13,6 +14,7 @@ from docextract.service.agent import run_agent_turn, stream_agent_turn
 from docextract.service.context import prepare_context
 from docextract.service.history import History, get_history
 from docextract.tools.tool_registry import TOOL_REGISTRY
+from docextract.tools.types import Tool
 
 logger = logging.getLogger(__name__)
 
@@ -23,13 +25,14 @@ async def stream_chat(
     llm_provider: LlmProvider,
     llm_resume_provider: LlmProvider,
     system_prompt: TextMessage,
+    tools: list[Tool[Any]],
     max_context_tokens: int,
     recent_messages_target_ratio: float,
     summary_target_ratio: float,
     max_agent_iterations: int,
 ) -> AsyncGenerator[ChatEventData, None]:
     history: History = get_history(
-        conversation_id, system_prompt, [], max_context_tokens, recent_messages_target_ratio, summary_target_ratio
+        conversation_id, system_prompt, tools, max_context_tokens, recent_messages_target_ratio, summary_target_ratio
     )
     turn_messages: list[Message] = []
     try:
