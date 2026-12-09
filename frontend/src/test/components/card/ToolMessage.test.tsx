@@ -1,5 +1,5 @@
 import { ToolMessage } from '@/components/card/ToolMessage';
-import { makeJobPostingReply } from '@/test/fixture/jobPosting';
+import { makeJobPostingReply } from '@/test/fixture/tools/jobPosting';
 import { toolMessage } from '@/test/fixture/message';
 import { render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';

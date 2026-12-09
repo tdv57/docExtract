@@ -1,4 +1,4 @@
-import type { JobPostingReply } from '@/contract/events.generated';
+import type { JobPostingReply, RemotePolicy, Salary } from '@/contract/events.generated';
 
 export const makeJobPostingReply = (
   overrides: Partial<JobPostingReply['content']> = {},
@@ -23,4 +23,18 @@ export const makeJobPostingReply = (
     source_url: 'https://example.com/jobs/123',
     ...overrides,
   },
+});
+
+export const makeSalary = (overrides: Partial<Salary> = {}): Salary => ({
+  min_salary: null,
+  max_salary: null,
+  salary_period: null,
+  salary_currency: null,
+  ...overrides,
+});
+
+export const makeRemotePolicy = (overrides: Partial<RemotePolicy> = {}): RemotePolicy => ({
+  work_mode: 'ON_SITE',
+  remote_days_per_week: null,
+  ...overrides,
 });
