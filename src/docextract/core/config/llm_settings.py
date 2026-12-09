@@ -9,7 +9,7 @@ class LlmSettings(BaseModel):
     resume_model: str = "z-ai/glm-5.3-flash"
     type_safe_model: str = "typesafe/jev-1.13"
     max_context_tokens: int = Field(
-        description="""Nombre maximum de token dans une conversation""", ge=1_000, le=1_000_000, default=10_000
+        description="""Nombre maximum de token dans une conversation""", ge=1_000, le=1_000_000, default=100_000
     )
     recent_messages_target_ratio: float = Field(
         description="""Pourcentage du nombre de token max alloué pour les derniers messages auquel on doit revenir""",
