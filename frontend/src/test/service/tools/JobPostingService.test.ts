@@ -130,7 +130,8 @@ describe('formatExperience', () => {
     ['le singulier', 1, 1, '1 an'],
     ['un minimum à 0 avec un maximum', 0, 2, '0 à 2 ans'],
     ['un minimum à 0 seul', 0, null, 'Premier emploi accepté'],
-    ['0 comme minimum et maximum', 0, 0, 'Premier emploi accepté'],
+    ['0 comme minimum et maximum', 0, 0, 'Premier emploi uniquement'],
+    ['un maximum à 0 seul', null, 0, 'Premier emploi uniquement'],
   ])('affiche %s', (_label, min, max, expected) => {
     expect(formatExperience(min, max)).toBe(expected);
   });

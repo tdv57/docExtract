@@ -4,6 +4,8 @@ export const NOT_SPECIFIED = 'non précisé';
 
 export const NO_EXPERIENCE_REQUIRED = 'Premier emploi accepté';
 
+export const FIRST_JOB_ONLY = 'Premier emploi uniquement';
+
 export const JOB_POSTING_FIELD_LABELS = {
   company: 'Entreprise',
   location: 'Lieu',

@@ -6,6 +6,7 @@ import type {
 } from '@/contract/events.generated';
 import {
   CONTRACT_TYPE_LABELS,
+  FIRST_JOB_ONLY,
   NO_EXPERIENCE_REQUIRED,
   NOT_SPECIFIED,
   SALARY_PERIOD_LABELS,
@@ -60,7 +61,8 @@ function years(value: number): string {
 }
 
 export function formatExperience(min: number | null, max: number | null): string {
-  if (min === 0 && (max === null || max === 0)) return NO_EXPERIENCE_REQUIRED;
+  if (max === 0) return FIRST_JOB_ONLY;
+  if (min === 0 && max === null) return NO_EXPERIENCE_REQUIRED;
   if (min !== null && max !== null) {
     if (min === max) return `${min} ${years(min)}`;
     return `${min} à ${max} ${years(max)}`;
