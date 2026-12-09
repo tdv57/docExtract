@@ -1,4 +1,4 @@
-import { Chat } from './component/hero/Chat';
+import { Chat } from './components/hero/Chat';
 
 function App() {
   return (
