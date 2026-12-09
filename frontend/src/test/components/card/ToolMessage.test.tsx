@@ -21,7 +21,7 @@ it("Affiche le libellé générique quand l'outil est inconnu", () => {
   expect(screen.getByRole('status')).toBeInTheDocument();
 });
 
-it('Affiche le succès et le JSON du résultat sans indicateur', () => {
+it("Affiche le succès et la carte de l'annonce sans indicateur", () => {
   render(
     <ToolMessage
       message={
@@ -33,7 +33,8 @@ it('Affiche le succès et le JSON du résultat sans indicateur', () => {
     />,
   );
   expect(screen.getByText("Extraction de l'annonce : succès")).toBeInTheDocument();
-  expect(screen.getByText(/"title": "Développeur Full Stack"/)).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Développeur Full Stack' })).toBeInTheDocument();
+  expect(screen.queryByText(/"title":/)).not.toBeInTheDocument();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 

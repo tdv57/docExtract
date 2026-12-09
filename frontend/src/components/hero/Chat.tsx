@@ -19,7 +19,7 @@ export function Chat() {
   } = useChat();
   return (
     <>
-      <div className="mx-auto h-screen w-3/4 flex flex-col gap-4">
+      <div className="mx-auto h-screen w-full px-2 sm:w-3/4 sm:px-0 flex flex-col gap-4">
         <div className="flex pt-4">
           <Button variant="outline" size="sm" onClick={resetConversation}>
             <SquarePen /> Nouvelle conversation

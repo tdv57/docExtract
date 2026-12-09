@@ -4,6 +4,16 @@ export const NOT_SPECIFIED = 'non précisé';
 
 export const NO_EXPERIENCE_REQUIRED = 'Premier emploi accepté';
 
+export const JOB_POSTING_FIELD_LABELS = {
+  company: 'Entreprise',
+  location: 'Lieu',
+  contract: 'Contrat',
+  salary: 'Salaire',
+  remote: 'Télétravail',
+  experience: 'Expérience',
+  stack: 'Stack',
+} as const;
+
 export const CONTRACT_TYPE_LABELS: Record<ContractTypeEnum, string> = {
   CDI: 'CDI',
   CDD: 'CDD',

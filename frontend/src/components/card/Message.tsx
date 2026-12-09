@@ -30,7 +30,10 @@ export function Message({ message }: MessagePropsT) {
   }
 
   return (
-    <div data-testid={`${message.id}`} className="prose prose-neutral max-w-none dark:prose-invert">
+    <div
+      data-testid={`${message.id}`}
+      className="prose prose-sm prose-neutral min-w-0 max-w-none break-words dark:prose-invert sm:prose-base"
+    >
       <ReactMarkdown remarkPlugins={[remarkGfm]}>{messageValue.content}</ReactMarkdown>
     </div>
   );
