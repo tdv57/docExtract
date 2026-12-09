@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { chatStream } from '../../api/ChatStream';
 import { SseEventEnumValue } from '../../enums/SseEventEnum';
 import { ChatMessageTypeEnumValue } from '../../enums/ChatMessageTypeEnum';
-import type { ChatEventDataT } from '../../types/chat';
+import type { ChatEventData } from '@/contract/events.generated';
 
 vi.mock('@microsoft/fetch-event-source', () => ({
   fetchEventSource: vi.fn(),
@@ -23,7 +23,7 @@ const getOptionsFromStreamChat = async ({
 }: {
   conversationId?: string;
   message?: string;
-  onEvent?: (e: ChatEventDataT) => void;
+  onEvent?: (e: ChatEventData) => void;
   signal?: AbortSignal;
 }) => {
   await chatStream(conversationId, message, onEvent, signal);
