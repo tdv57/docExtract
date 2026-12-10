@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { MessageT } from '../types/chat';
+import type { MessageT, ToolResultMessageErrorT } from '../types/chat';
 import { ChatMessageTypeEnumValue } from '../enums/ChatMessageTypeEnum';
 import { chatStream } from '../api/ChatStream';
 import { deleteChat } from '@/api/Chat';
@@ -11,6 +11,7 @@ import type {
 } from '@/contract/events.generated';
 import { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
 import { fromToolResultEventToToolResultMessage } from '@/mapper/MessageMapper';
+import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 
 export const TOOL_CALL_INTERRUPTED = 'Appel interrompu';
 export const TOOL_CALL_ERROR_FROM_STREAM = "L'appel a été interrompu par une erreur";
@@ -18,10 +19,10 @@ export const TOOL_CALL_NO_RESULT = 'Aucun résultat reçu';
 
 type StreamEndReasonT = 'completed' | 'stopped' | 'error';
 
-const PENDING_TOOL_CALL_MESSAGE: Record<StreamEndReasonT, string> = {
-  completed: TOOL_CALL_NO_RESULT,
-  stopped: TOOL_CALL_INTERRUPTED,
-  error: TOOL_CALL_ERROR_FROM_STREAM,
+const PENDING_TOOL_CALL_RESULT: Record<StreamEndReasonT, ToolResultMessageErrorT> = {
+  completed: { status: ToolResultStatusEnumValue.NO_CONTENT, message: TOOL_CALL_NO_RESULT },
+  stopped: { status: ToolResultStatusEnumValue.INTERRUPTED, message: TOOL_CALL_INTERRUPTED },
+  error: { status: ToolResultStatusEnumValue.FAILED, message: TOOL_CALL_ERROR_FROM_STREAM },
 };
 
 export function useChat() {
@@ -152,7 +153,7 @@ export function useChat() {
       setError(e instanceof Error ? e.message : 'Une erreur est survenue');
     } finally {
       setIsStreaming(false);
-      markPendingToolCalls(PENDING_TOOL_CALL_MESSAGE[streamEndReason.current]);
+      markPendingToolCalls(PENDING_TOOL_CALL_RESULT[streamEndReason.current]);
       if (!hasReceivedContent && conversationId.current === sentConversationId) {
         setMessages((prev) => prev.slice(0, -1));
         setInput(content);
@@ -165,7 +166,7 @@ export function useChat() {
     abortController.current?.abort();
   };
 
-  const markPendingToolCalls = (errorMessage: string) => {
+  const markPendingToolCalls = (toolResult: ToolResultMessageErrorT) => {
     setMessages((prev) =>
       prev.map((messageWrapper) => {
         const message = messageWrapper.message;
@@ -174,7 +175,7 @@ export function useChat() {
         }
         return {
           ...messageWrapper,
-          message: { ...message, toolResult: { success: false, message: errorMessage } },
+          message: { ...message, toolResult: { ...toolResult } },
         };
       }),
     );

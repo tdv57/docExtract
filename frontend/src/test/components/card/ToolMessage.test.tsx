@@ -1,4 +1,5 @@
 import { ToolMessage } from '@/components/card/ToolMessage';
+import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import { makeJobPostingReply } from '@/test/fixture/tools/jobPosting';
 import { toolMessage } from '@/test/fixture/message';
 import { render, screen } from '@testing-library/react';
@@ -26,7 +27,7 @@ it("Affiche le succès et la carte de l'annonce sans indicateur", () => {
     <ToolMessage
       message={
         toolMessage('call_1', 'extract_job_posting', {
-          success: true,
+          status: ToolResultStatusEnumValue.SUCCEEDED,
           toolReply: makeJobPostingReply(),
         }).message
       }
@@ -38,19 +39,23 @@ it("Affiche le succès et la carte de l'annonce sans indicateur", () => {
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
-it("Affiche l'erreur et son message sans indicateur", () => {
+it.each([
+  { status: ToolResultStatusEnumValue.FAILED, label: "Extraction de l'annonce : erreur" },
+  { status: ToolResultStatusEnumValue.INTERRUPTED, label: "Extraction de l'annonce : interrompu" },
+  {
+    status: ToolResultStatusEnumValue.NO_CONTENT,
+    label: "Extraction de l'annonce : aucun contenu",
+  },
+])('Affiche le statut $status et son message sans indicateur', ({ status, label }) => {
   render(
     <ToolMessage
       message={
-        toolMessage('call_1', 'extract_job_posting', {
-          success: false,
-          message: 'Appel interrompu',
-        }).message
+        toolMessage('call_1', 'extract_job_posting', { status, message: 'Explication' }).message
       }
     />,
   );
-  expect(screen.getByText("Extraction de l'annonce : erreur")).toBeInTheDocument();
-  expect(screen.getByText('Appel interrompu')).toBeInTheDocument();
+  expect(screen.getByText(label)).toBeInTheDocument();
+  expect(screen.getByText('Explication')).toBeInTheDocument();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
@@ -68,8 +73,10 @@ it("Log une seule fois le nom d'un outil inconnu, même quand son résultat arri
   rerender(
     <ToolMessage
       message={
-        toolMessage('call_1', 'search_company', { success: false, message: 'Appel interrompu' })
-          .message
+        toolMessage('call_1', 'search_company', {
+          status: ToolResultStatusEnumValue.INTERRUPTED,
+          message: 'Appel interrompu',
+        }).message
       }
     />,
   );

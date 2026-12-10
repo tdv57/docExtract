@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react';
 import { Message } from './Message';
 import { TypingIndicator } from './TypingIndicator';
 import { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
-import { ASSISTANT_TYPING_LABEL, displayMessages } from '@/service/MessageService';
+import { displayMessages } from '@/service/MessageService';
+import { ASSISTANT_TYPING_LABEL } from '@/service/MessageService.label';
 
 type MessageListPropsT = {
   messages: MessageT[];

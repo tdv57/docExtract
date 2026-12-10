@@ -2,10 +2,16 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { chatStream } from '../../api/ChatStream';
 import { ChatMessageTypeEnumValue } from '../../enums/ChatMessageTypeEnum';
 import { renderHook } from '@testing-library/react';
-import { TOOL_CALL_ERROR_FROM_STREAM, TOOL_CALL_NO_RESULT, useChat } from '../../hook/useChat';
+import {
+  TOOL_CALL_ERROR_FROM_STREAM,
+  TOOL_CALL_INTERRUPTED,
+  TOOL_CALL_NO_RESULT,
+  useChat,
+} from '../../hook/useChat';
 import { act } from 'react';
 import { deleteChat } from '@/api/Chat';
 import { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
+import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import type { ToolMessageT, ToolResultMessageT } from '@/types/chat';
 import type { ToolCallEvent, ToolResultEvent } from '@/contract/events.generated';
 import { makeJobPostingReply } from '@/test/fixture/tools/jobPosting';
@@ -406,7 +412,7 @@ it('Doit ajouter le toolCall sans tool result', async () => {
   const toolCallExpected: ToolMessageT = {
     type: TypeMessageEnumValue.TOOL,
     toolCall: { id: 'test', name: 'test' },
-    toolResult: { success: false, message: TOOL_CALL_NO_RESULT },
+    toolResult: { status: ToolResultStatusEnumValue.NO_CONTENT, message: TOOL_CALL_NO_RESULT },
   };
 
   mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
@@ -439,7 +445,7 @@ it('Doit mettre à jour le toolCall avec le toolResult qui a réussi', async () 
   };
 
   const toolResultExpected: ToolResultMessageT = {
-    success: true,
+    status: ToolResultStatusEnumValue.SUCCEEDED,
     toolReply: makeJobPostingReply(),
   };
 
@@ -480,7 +486,7 @@ it('Doit mettre à jour le toolCall avec le toolResult qui a raté', async () =>
   };
 
   const toolResultExpected: ToolResultMessageT = {
-    success: false,
+    status: ToolResultStatusEnumValue.FAILED,
     message: 'boom',
   };
 
@@ -523,7 +529,7 @@ it("Doit pas lancer d'erreurs si le toolCall est pas trouvé", async () => {
   const toolCallExpected: ToolMessageT = {
     type: TypeMessageEnumValue.TOOL,
     toolCall: { id: 'test', name: 'test' },
-    toolResult: { success: false, message: TOOL_CALL_NO_RESULT },
+    toolResult: { status: ToolResultStatusEnumValue.NO_CONTENT, message: TOOL_CALL_NO_RESULT },
   };
 
   mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
@@ -557,7 +563,7 @@ it('Doit mettre à jour les messages pour un cycle complet', async () => {
   };
 
   const toolResultExpected: ToolResultMessageT = {
-    success: true,
+    status: ToolResultStatusEnumValue.SUCCEEDED,
     toolReply: makeJobPostingReply(),
   };
 
@@ -616,12 +622,12 @@ it('Doit mettre à jour plusieurs appels de tool call', async () => {
   };
 
   const toolResultExpected1: ToolResultMessageT = {
-    success: true,
+    status: ToolResultStatusEnumValue.SUCCEEDED,
     toolReply: makeJobPostingReply(),
   };
 
   const toolResultExpected2: ToolResultMessageT = {
-    success: true,
+    status: ToolResultStatusEnumValue.SUCCEEDED,
     toolReply: makeJobPostingReply({ title: 'test' }),
   };
 
@@ -667,12 +673,12 @@ it("Doit indiquer appel interrompu si le toolCall n'a pas eu son result lors de 
   const toolCallExpected1: ToolMessageT = {
     type: TypeMessageEnumValue.TOOL,
     toolCall: { id: 'test1', name: 'test1' },
-    toolResult: { success: false, message: 'Appel interrompu' },
+    toolResult: { status: ToolResultStatusEnumValue.INTERRUPTED, message: TOOL_CALL_INTERRUPTED },
   };
   const toolCallExpected2: ToolMessageT = {
     type: TypeMessageEnumValue.TOOL,
     toolCall: { id: 'test2', name: 'test2' },
-    toolResult: { success: false, message: 'Appel interrompu' },
+    toolResult: { status: ToolResultStatusEnumValue.INTERRUPTED, message: TOOL_CALL_INTERRUPTED },
   };
   mockedChatStream.mockImplementation(
     async (_id: string, _message: string, onEvent, signal?: AbortSignal) => {
@@ -716,12 +722,12 @@ it("Doit indiquer erreur lors de l'appel si on reçoit un chatEventData Error", 
   const toolCallExpected1: ToolMessageT = {
     type: TypeMessageEnumValue.TOOL,
     toolCall: { id: 'test1', name: 'test1' },
-    toolResult: { success: false, message: TOOL_CALL_ERROR_FROM_STREAM },
+    toolResult: { status: ToolResultStatusEnumValue.FAILED, message: TOOL_CALL_ERROR_FROM_STREAM },
   };
   const toolCallExpected2: ToolMessageT = {
     type: TypeMessageEnumValue.TOOL,
     toolCall: { id: 'test2', name: 'test2' },
-    toolResult: { success: false, message: TOOL_CALL_ERROR_FROM_STREAM },
+    toolResult: { status: ToolResultStatusEnumValue.FAILED, message: TOOL_CALL_ERROR_FROM_STREAM },
   };
 
   mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
@@ -753,12 +759,12 @@ it("Doit indiquer erreur lors de l'appel si il y a une erreur non expectée dura
   const toolCallExpected1: ToolMessageT = {
     type: TypeMessageEnumValue.TOOL,
     toolCall: { id: 'test1', name: 'test1' },
-    toolResult: { success: false, message: TOOL_CALL_ERROR_FROM_STREAM },
+    toolResult: { status: ToolResultStatusEnumValue.FAILED, message: TOOL_CALL_ERROR_FROM_STREAM },
   };
   const toolCallExpected2: ToolMessageT = {
     type: TypeMessageEnumValue.TOOL,
     toolCall: { id: 'test2', name: 'test2' },
-    toolResult: { success: false, message: TOOL_CALL_ERROR_FROM_STREAM },
+    toolResult: { status: ToolResultStatusEnumValue.FAILED, message: TOOL_CALL_ERROR_FROM_STREAM },
   };
 
   mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
@@ -806,10 +812,10 @@ it('Doit indiquer aucun résultat reçu si le stream se termine normalement sans
 
   const [, tool1, tool2] = result.current.messages;
   expect((tool1.message as ToolMessageT).toolResult).toEqual(
-    expect.objectContaining({ success: true }),
+    expect.objectContaining({ status: ToolResultStatusEnumValue.SUCCEEDED }),
   );
   expect((tool2.message as ToolMessageT).toolResult).toEqual({
-    success: false,
+    status: ToolResultStatusEnumValue.NO_CONTENT,
     message: TOOL_CALL_NO_RESULT,
   });
   expect(result.current.error).toBe('');

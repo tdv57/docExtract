@@ -1,4 +1,5 @@
 import type { ToolResultEvent } from '@/contract/events.generated';
+import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import type { ToolResultMessageT } from '@/types/chat';
 
 export function fromToolResultEventToToolResultMessage(
@@ -6,11 +7,11 @@ export function fromToolResultEventToToolResultMessage(
 ): ToolResultMessageT {
   return toolResultEvent.success
     ? {
-        success: toolResultEvent.success,
+        status: ToolResultStatusEnumValue.SUCCEEDED,
         toolReply: toolResultEvent.tool_reply,
       }
     : {
-        success: toolResultEvent.success,
+        status: ToolResultStatusEnumValue.FAILED,
         message: toolResultEvent.message,
       };
 }

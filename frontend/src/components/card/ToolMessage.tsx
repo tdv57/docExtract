@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import type { ToolReply } from '@/contract/events.generated';
+import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import { getToolMessageLabel, isKnownTool } from '@/service/MessageService';
+import { TOOL_RESULT_STATUS_LABELS } from '@/service/MessageService.label';
 import type { ToolMessageT } from '@/types/chat';
 import { ToolReplyContent } from './tools/ToolReplyContent';
 import { TypingIndicator } from './TypingIndicator';
@@ -19,10 +21,11 @@ export function ToolMessage({ message }: ToolMessagePropsT) {
   }, [toolName]);
 
   if (!toolResult) return <ToolMessagePending label={label.running} />;
-  if (toolResult.success) {
-    return <ToolMessageSuccess label={label.done} toolReply={toolResult.toolReply} />;
+  const doneLabel = `${label.done} : ${TOOL_RESULT_STATUS_LABELS[toolResult.status]}`;
+  if (toolResult.status === ToolResultStatusEnumValue.SUCCEEDED) {
+    return <ToolMessageSuccess label={doneLabel} toolReply={toolResult.toolReply} />;
   }
-  return <ToolMessageError label={label.done} message={toolResult.message} />;
+  return <ToolMessageError label={doneLabel} message={toolResult.message} />;
 }
 
 function ToolMessagePending({ label }: { label: string }) {
@@ -37,7 +40,7 @@ function ToolMessagePending({ label }: { label: string }) {
 function ToolMessageSuccess({ label, toolReply }: { label: string; toolReply: ToolReply }) {
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <p>{`${label} : succès`}</p>
+      <p>{label}</p>
       <ToolReplyContent toolReply={toolReply} />
     </div>
   );
@@ -46,7 +49,7 @@ function ToolMessageSuccess({ label, toolReply }: { label: string; toolReply: To
 function ToolMessageError({ label, message }: { label: string; message: string }) {
   return (
     <div className="flex flex-col gap-1 text-sm text-destructive">
-      <p>{`${label} : erreur`}</p>
+      <p>{label}</p>
       <p>{message}</p>
     </div>
   );

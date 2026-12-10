@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  UNKNOWN_TOOL_MESSAGE_LABEL,
-  displayMessages,
-  getToolMessageLabel,
-  isKnownTool,
-} from '@/service/MessageService';
+import { displayMessages, getToolMessageLabel, isKnownTool } from '@/service/MessageService';
+import { UNKNOWN_TOOL_MESSAGE_LABEL } from '@/service/MessageService.label';
 import { assistantMessage, toolMessage, userMessage } from '@/test/fixture/message';
 import type { MessageT } from '@/types/chat';
 
