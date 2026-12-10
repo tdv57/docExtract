@@ -27,7 +27,7 @@ export default defineConfig([
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/contract/**', 'src/test/contract/**'],
+    ignores: ['src/contract/**'],
     rules: {
       'no-restricted-imports': [
         'error',

@@ -17,7 +17,7 @@ export type ToolResultEvent = ToolResultErrorEvent | ToolResultSuccessEvent;
 export type Type4 = "tool_result";
 export type Success = false;
 export type Id = string;
-export type Name = string;
+export type ToolName = "extract_job_posting";
 export type Message2 = string;
 export type Type5 = "tool_result";
 export type Success1 = true;
@@ -123,7 +123,7 @@ export interface ToolResultErrorEvent {
 }
 export interface ToolIdentifier {
   id: Id;
-  name: Name;
+  name: ToolName;
 }
 export interface ToolResultSuccessEvent {
   type: Type5;
