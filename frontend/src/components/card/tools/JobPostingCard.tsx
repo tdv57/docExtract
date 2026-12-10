@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import type { JobPosting } from '@/contract/events.generated';
+import type { JobPosting } from '@/contract/events';
 import { cn } from '@/lib/utils';
 import {
   formatContract,

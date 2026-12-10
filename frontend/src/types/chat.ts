@@ -1,4 +1,4 @@
-import type { ToolIdentifier, ToolReply } from '@/contract/events.generated';
+import type { ToolIdentifier, ToolReply } from '@/contract/events';
 import type { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import type { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
 

@@ -1,9 +1,4 @@
-import type {
-  ContractTypeEnum,
-  CurrencyEnum,
-  RemotePolicy,
-  Salary,
-} from '@/contract/events.generated';
+import type { ContractTypeEnum, CurrencyEnum, RemotePolicy, Salary } from '@/contract/events';
 import {
   CONTRACT_TYPE_LABELS,
   FIRST_JOB_ONLY,

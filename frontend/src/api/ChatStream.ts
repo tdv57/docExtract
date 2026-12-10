@@ -1,5 +1,5 @@
 import { parseStreamEvent } from '@/contract/events';
-import type { ChatEventData } from '@/contract/events.generated';
+import type { ChatEventData } from '@/contract/events';
 import { EventStreamContentType, fetchEventSource } from '@microsoft/fetch-event-source';
 
 export async function chatStream(

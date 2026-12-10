@@ -1,4 +1,4 @@
-import type { ToolResultEvent } from '@/contract/events.generated';
+import type { ToolResultEvent } from '@/contract/events';
 import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import type { ToolResultMessageT } from '@/types/chat';
 

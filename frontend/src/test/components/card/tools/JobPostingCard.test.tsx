@@ -1,5 +1,5 @@
 import { JobPostingCard } from '@/components/card/tools/JobPostingCard';
-import type { JobPosting } from '@/contract/events.generated';
+import type { JobPosting } from '@/contract/events';
 import { NOT_SPECIFIED } from '@/service/tools/JobPostingService.label';
 import { makeJobPostingReply, makeRemotePolicy, makeSalary } from '@/test/fixture/tools/jobPosting';
 import { render, screen, within } from '@testing-library/react';

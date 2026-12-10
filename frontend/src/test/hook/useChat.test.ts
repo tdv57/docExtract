@@ -13,7 +13,7 @@ import { deleteChat } from '@/api/Chat';
 import { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
 import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import type { ToolMessageT, ToolResultMessageT } from '@/types/chat';
-import type { ToolCallEvent, ToolResultEvent } from '@/contract/events.generated';
+import type { ToolCallEvent, ToolResultEvent } from '@/contract/events';
 import { makeJobPostingReply } from '@/test/fixture/tools/jobPosting';
 import { getUserMessage } from '@/test/fixture/message';
 

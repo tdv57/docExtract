@@ -3,6 +3,8 @@ import addFormats from 'ajv-formats';
 import type { ChatEventData } from './events.generated';
 import schema from '../../../docs/chat_event_data.json';
 
+export type * from './events.generated';
+
 export type StreamEvent = ChatEventData;
 const ajv = new Ajv2020({ strict: false });
 addFormats(ajv);

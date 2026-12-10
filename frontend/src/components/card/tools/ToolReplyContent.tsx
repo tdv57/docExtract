@@ -1,4 +1,4 @@
-import type { ToolReply } from '@/contract/events.generated';
+import type { ToolReply } from '@/contract/events';
 import { JobPostingCard } from './JobPostingCard';
 
 type ToolReplyContentPropsT = {
