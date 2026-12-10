@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { ToolName } from '@/contract/events';
 import { getToolCallStatus, getToolMessageLabel, isKnownTool } from '@/service/ToolMessageService';
-import { UNKNOWN_TOOL_MESSAGE_LABEL } from '@/service/ToolMessageService.label';
+import {
+  TOOL_MESSAGE_LABELS,
+  UNKNOWN_TOOL_MESSAGE_LABEL,
+  type ToolMessageLabelT,
+} from '@/service/ToolMessageService.label';
 import { ToolCallStatusEnumValue } from '@/enums/ToolCallStatusEnum';
 import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import { makeJobPostingReply } from '@/test/fixture/tools/jobPosting';
@@ -48,5 +53,16 @@ describe('isKnownTool', () => {
 
   it('ne reconnaît pas un outil absent de la table', () => {
     expect(isKnownTool('search_company')).toBe(false);
+  });
+
+  it('réduit le nom au type ToolName quand l’outil est connu', () => {
+    const toolName: string = 'extract_job_posting';
+    if (isKnownTool(toolName)) expectTypeOf(toolName).toEqualTypeOf<ToolName>();
+  });
+});
+
+describe('TOOL_MESSAGE_LABELS', () => {
+  it('exige un libellé pour chaque nom d’outil du contrat', () => {
+    expectTypeOf(TOOL_MESSAGE_LABELS).toEqualTypeOf<Record<ToolName, ToolMessageLabelT>>();
   });
 });

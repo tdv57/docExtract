@@ -1,3 +1,4 @@
+import type { ToolName } from '@/contract/events';
 import type { ToolCallStatusEnum } from '@/enums/ToolCallStatusEnum';
 
 export const TOOL_CALL_STATUS_LABELS: Record<ToolCallStatusEnum, string> = {
@@ -18,7 +19,7 @@ export const UNKNOWN_TOOL_MESSAGE_LABEL: ToolMessageLabelT = {
   done: 'Outil',
 };
 
-export const TOOL_MESSAGE_LABELS: Record<string, ToolMessageLabelT> = {
+export const TOOL_MESSAGE_LABELS: Record<ToolName, ToolMessageLabelT> = {
   extract_job_posting: {
     running: "En train d'extraire l'annonce",
     done: "Extraction de l'annonce",
