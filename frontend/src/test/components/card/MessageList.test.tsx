@@ -1,6 +1,8 @@
 import { MessageList } from '@/components/card/MessageList';
+import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import { ASSISTANT_TYPING_LABEL } from '@/service/MessageService';
 import { assistantMessage, toolMessage, userMessage } from '@/test/fixture/message';
+import { makeJobPostingReply } from '@/test/fixture/tools/jobPosting';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -35,7 +37,10 @@ it.each([
     name: 'un outil a reçu son résultat et la suite n’est pas arrivée',
     messages: [
       userMessage('u1'),
-      toolMessage('t1', 'extract_job_posting', { success: false, message: 'Erreur' }),
+      toolMessage('t1', 'extract_job_posting', {
+        status: ToolResultStatusEnumValue.FAILED,
+        message: 'Erreur',
+      }),
     ],
   },
 ])("Affiche l'indicateur de l'assistant pendant le flux quand $name", ({ messages }) => {
@@ -88,7 +93,10 @@ it('Masque les textes intermédiaires et affiche les outils puis le texte final'
       messages={[
         userMessage('u1', 'Analyse cette annonce'),
         assistantMessage('a1', "Je vais extraire l'annonce"),
-        toolMessage('t1', 'extract_job_posting', { success: false, message: 'Erreur' }),
+        toolMessage('t1', 'extract_job_posting', {
+          status: ToolResultStatusEnumValue.FAILED,
+          message: 'Erreur',
+        }),
         assistantMessage('a2', 'Voici le résumé'),
       ]}
       isStreaming={false}
@@ -96,8 +104,34 @@ it('Masque les textes intermédiaires et affiche les outils puis le texte final'
   );
   expect(screen.getByText('Analyse cette annonce')).toBeInTheDocument();
   expect(screen.queryByText("Je vais extraire l'annonce")).not.toBeInTheDocument();
-  expect(screen.getByText("Extraction de l'annonce : erreur")).toBeInTheDocument();
+  expect(screen.getByText('erreur')).toBeInTheDocument();
   expect(screen.getByText('Voici le résumé')).toBeInTheDocument();
+});
+
+it("Affiche le texte, l'outil, sa carte puis le texte final dans l'ordre d'arrivée", () => {
+  render(
+    <MessageList
+      messages={[
+        userMessage('u1', 'Analyse cette annonce'),
+        toolMessage('t1', 'extract_job_posting', {
+          status: ToolResultStatusEnumValue.SUCCEEDED,
+          toolReply: makeJobPostingReply(),
+        }),
+        assistantMessage('a1', 'Voici le résumé'),
+      ]}
+      isStreaming={false}
+    />,
+  );
+  const ordered = [
+    screen.getByText('Analyse cette annonce'),
+    screen.getByText("Extraction de l'annonce"),
+    screen.getByText('succès'),
+    screen.getByRole('heading', { name: 'Développeur Full Stack' }),
+    screen.getByText('Voici le résumé'),
+  ];
+  ordered.slice(1).forEach((element, index) => {
+    expect(ordered[index].compareDocumentPosition(element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
 });
 
 it('Fait défiler vers le bas quand les messages changent', () => {

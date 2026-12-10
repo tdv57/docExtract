@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  UNKNOWN_TOOL_MESSAGE_LABEL,
-  displayMessages,
-  getToolMessageLabel,
-  isKnownTool,
-} from '@/service/MessageService';
+import { displayMessages } from '@/service/MessageService';
 import { assistantMessage, toolMessage, userMessage } from '@/test/fixture/message';
 import type { MessageT } from '@/types/chat';
 
@@ -100,28 +95,5 @@ describe('displayMessages', () => {
     const copy = structuredClone(messages);
     displayMessages(messages);
     expect(messages).toEqual(copy);
-  });
-});
-
-describe('getToolMessageLabel', () => {
-  it('renvoie les libellés de extract_job_posting', () => {
-    expect(getToolMessageLabel('extract_job_posting')).toEqual({
-      running: "En train d'extraire l'annonce",
-      done: "Extraction de l'annonce",
-    });
-  });
-
-  it('renvoie le libellé générique pour un outil inconnu', () => {
-    expect(getToolMessageLabel('search_company')).toEqual(UNKNOWN_TOOL_MESSAGE_LABEL);
-  });
-});
-
-describe('isKnownTool', () => {
-  it('reconnaît extract_job_posting', () => {
-    expect(isKnownTool('extract_job_posting')).toBe(true);
-  });
-
-  it('ne reconnaît pas un outil absent de la table', () => {
-    expect(isKnownTool('search_company')).toBe(false);
   });
 });

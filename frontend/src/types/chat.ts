@@ -1,13 +1,19 @@
 import type { ToolIdentifier, ToolReply } from '@/contract/events.generated';
+import type { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import type { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
 
 export type ToolResultMessageSuccessT = {
-  success: true;
+  status: typeof ToolResultStatusEnumValue.SUCCEEDED;
   toolReply: ToolReply;
 };
 
+type ErrorStatusT =
+  | typeof ToolResultStatusEnumValue.FAILED
+  | typeof ToolResultStatusEnumValue.INTERRUPTED
+  | typeof ToolResultStatusEnumValue.NO_CONTENT;
+
 export type ToolResultMessageErrorT = {
-  success: false;
+  status: ErrorStatusT;
   message: string;
 };
 

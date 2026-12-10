@@ -1,4 +1,5 @@
 import { ToolMessage } from '@/components/card/ToolMessage';
+import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
 import { makeJobPostingReply } from '@/test/fixture/tools/jobPosting';
 import { toolMessage } from '@/test/fixture/message';
 import { render, screen } from '@testing-library/react';
@@ -8,17 +9,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("Affiche le libellé en cours et l'indicateur quand l'outil n'a pas de résultat", () => {
+it("Affiche le nom de l'outil, le badge en cours et l'indicateur quand l'outil n'a pas de résultat", () => {
   render(<ToolMessage message={toolMessage('call_1').message} />);
-  expect(screen.getByText("En train d'extraire l'annonce")).toBeInTheDocument();
-  expect(screen.getByRole('status')).toBeInTheDocument();
+  expect(screen.getByText("Extraction de l'annonce")).toBeInTheDocument();
+  expect(screen.getByText('en cours')).toHaveAttribute('data-variant', 'neutral');
+  expect(screen.getByRole('status', { name: "En train d'extraire l'annonce" })).toBeInTheDocument();
 });
 
 it("Affiche le libellé générique quand l'outil est inconnu", () => {
   vi.spyOn(console, 'debug').mockImplementation(() => {});
   render(<ToolMessage message={toolMessage('call_1', 'search_company').message} />);
-  expect(screen.getByText("En train d'exécuter un outil")).toBeInTheDocument();
-  expect(screen.getByRole('status')).toBeInTheDocument();
+  expect(screen.getByText('Outil')).toBeInTheDocument();
+  expect(screen.getByRole('status', { name: "En train d'exécuter un outil" })).toBeInTheDocument();
 });
 
 it("Affiche le succès et la carte de l'annonce sans indicateur", () => {
@@ -26,31 +28,34 @@ it("Affiche le succès et la carte de l'annonce sans indicateur", () => {
     <ToolMessage
       message={
         toolMessage('call_1', 'extract_job_posting', {
-          success: true,
+          status: ToolResultStatusEnumValue.SUCCEEDED,
           toolReply: makeJobPostingReply(),
         }).message
       }
     />,
   );
-  expect(screen.getByText("Extraction de l'annonce : succès")).toBeInTheDocument();
+  expect(screen.getByText("Extraction de l'annonce")).toBeInTheDocument();
+  expect(screen.getByText('succès')).toHaveAttribute('data-variant', 'success');
   expect(screen.getByRole('heading', { name: 'Développeur Full Stack' })).toBeInTheDocument();
   expect(screen.queryByText(/"title":/)).not.toBeInTheDocument();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
-it("Affiche l'erreur et son message sans indicateur", () => {
+it.each([
+  { status: ToolResultStatusEnumValue.FAILED, label: 'erreur' },
+  { status: ToolResultStatusEnumValue.INTERRUPTED, label: 'interrompu' },
+  { status: ToolResultStatusEnumValue.NO_CONTENT, label: 'aucun contenu' },
+])('Affiche le badge $label et son message sans indicateur', ({ status, label }) => {
   render(
     <ToolMessage
       message={
-        toolMessage('call_1', 'extract_job_posting', {
-          success: false,
-          message: 'Appel interrompu',
-        }).message
+        toolMessage('call_1', 'extract_job_posting', { status, message: 'Explication' }).message
       }
     />,
   );
-  expect(screen.getByText("Extraction de l'annonce : erreur")).toBeInTheDocument();
-  expect(screen.getByText('Appel interrompu')).toBeInTheDocument();
+  expect(screen.getByText("Extraction de l'annonce")).toBeInTheDocument();
+  expect(screen.getByText(label)).toBeInTheDocument();
+  expect(screen.getByText('Explication')).toBeInTheDocument();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
@@ -68,8 +73,10 @@ it("Log une seule fois le nom d'un outil inconnu, même quand son résultat arri
   rerender(
     <ToolMessage
       message={
-        toolMessage('call_1', 'search_company', { success: false, message: 'Appel interrompu' })
-          .message
+        toolMessage('call_1', 'search_company', {
+          status: ToolResultStatusEnumValue.INTERRUPTED,
+          message: 'Appel interrompu',
+        }).message
       }
     />,
   );
