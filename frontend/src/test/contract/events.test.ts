@@ -1,5 +1,5 @@
 import { parseStreamEvent } from '@/contract/events';
-import type { ChatEventData } from '@/contract/events.generated';
+import type { ChatEventData } from '@/contract/events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 describe('parseStreamEvent', () => {
@@ -47,6 +47,34 @@ describe('parseStreamEvent', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(parseStreamEvent({ type: 'inconnu' })).toBeUndefined();
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('Événement hors contrat'));
+  });
+
+  it("accepte un tool_call dont le nom d'outil est hors contrat", () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const event = { type: 'tool_call', tool_calls: [{ id: 'call_1', name: 'search_company' }] };
+
+    expect(parseStreamEvent(event)).toEqual(event);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it("accepte un tool_result dont le nom d'outil est hors contrat", () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const event = {
+      type: 'tool_result',
+      success: false,
+      tool_identifier: { id: 'call_1', name: 'search_company' },
+      message: 'Erreur',
+    };
+
+    expect(parseStreamEvent(event)).toEqual(event);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it("rejette toujours un tool_call sans nom d'outil", () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(parseStreamEvent({ type: 'tool_call', tool_calls: [{ id: 'call_1' }] })).toBeUndefined();
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('Événement hors contrat'));
   });
 });

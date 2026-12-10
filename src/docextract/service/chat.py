@@ -7,9 +7,8 @@ from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
 from docextract.llm import LlmProvider, TextMessage
 from docextract.llm.types import Message
-from docextract.models import Done, Error
 from docextract.models.agent import TextReply, ToolSuccessReply
-from docextract.models.chat_event import ChatEventData, ContextEvent
+from docextract.models.chat_event import ChatEventData, ContextEvent, Done, Error
 from docextract.service.agent import run_agent_turn, stream_agent_turn
 from docextract.service.context import prepare_context
 from docextract.service.history import History, get_history

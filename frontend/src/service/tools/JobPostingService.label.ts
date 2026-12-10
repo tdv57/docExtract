@@ -1,4 +1,4 @@
-import type { ContractTypeEnum, SalaryPeriodEnum, WorkModeEnum } from '@/contract/events.generated';
+import type { ContractTypeEnum, SalaryPeriodEnum, WorkModeEnum } from '@/contract/events';
 
 export const NOT_SPECIFIED = 'non précisé';
 

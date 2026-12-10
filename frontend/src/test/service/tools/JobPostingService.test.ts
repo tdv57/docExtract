@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CurrencyEnum, Salary } from '@/contract/events.generated';
+import type { CurrencyEnum, Salary } from '@/contract/events';
 import {
   formatContract,
   formatExperience,

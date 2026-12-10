@@ -1,3 +1,4 @@
+import type { ToolName } from '@/contract/events';
 import { ToolCallStatusEnumValue, type ToolCallStatusEnum } from '@/enums/ToolCallStatusEnum';
 import type { ToolResultMessageT } from '@/types/chat';
 import {
@@ -10,7 +11,7 @@ export function getToolCallStatus(toolResult: ToolResultMessageT | undefined): T
   return toolResult ? toolResult.status : ToolCallStatusEnumValue.PENDING;
 }
 
-export function isKnownTool(toolName: string): boolean {
+export function isKnownTool(toolName: string): toolName is ToolName {
   return Object.hasOwn(TOOL_MESSAGE_LABELS, toolName);
 }
 

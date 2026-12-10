@@ -3,12 +3,7 @@ import type { MessageT, ToolResultMessageErrorT } from '../types/chat';
 import { ChatMessageTypeEnumValue } from '../enums/ChatMessageTypeEnum';
 import { chatStream } from '../api/ChatStream';
 import { deleteChat } from '@/api/Chat';
-import type {
-  ChatEventData,
-  TextDelta,
-  ToolCallEvent,
-  ToolResultEvent,
-} from '@/contract/events.generated';
+import type { ChatEventData, TextDelta, ToolCallEvent, ToolResultEvent } from '@/contract/events';
 import { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
 import { fromToolResultEventToToolResultMessage } from '@/mapper/MessageMapper';
 import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';

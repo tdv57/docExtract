@@ -440,9 +440,11 @@
           "type": "string"
         },
         "name": {
-          "minLength": 1,
-          "title": "Name",
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "extract_job_posting"
+          ],
+          "title": "ToolName"
         }
       },
       "required": [

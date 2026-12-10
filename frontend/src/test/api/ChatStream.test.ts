@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { chatStream } from '../../api/ChatStream';
 import { SseEventEnumValue } from '../../enums/SseEventEnum';
 import { ChatMessageTypeEnumValue } from '../../enums/ChatMessageTypeEnum';
-import type { ChatEventData } from '@/contract/events.generated';
+import type { ChatEventData } from '@/contract/events';
 
 vi.mock('@microsoft/fetch-event-source', () => ({
   fetchEventSource: vi.fn(),

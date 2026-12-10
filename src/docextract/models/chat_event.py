@@ -1,14 +1,27 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
 from docextract.enums.chat_message_type_enum import ChatMessageTypeEnum
 from docextract.models.agent import ToolSuccessReply
+from docextract.tools.tool_registry import TOOL_REGISTRY
+
+ToolName = Annotated[
+    str,
+    Field(min_length=1),
+    WithJsonSchema(
+        {
+            "type": "string",
+            "enum": sorted(tool.tool_definition.name for tool in TOOL_REGISTRY),
+            "title": "ToolName",
+        }
+    ),
+]
 
 
 class ToolIdentifier(BaseModel):
     id: str = Field(min_length=1)
-    name: str = Field(min_length=1)
+    name: ToolName
 
 
 class ChatEventDataModel(BaseModel):

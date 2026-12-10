@@ -1,4 +1,4 @@
-import type { JobPostingReply, RemotePolicy, Salary } from '@/contract/events.generated';
+import type { JobPostingReply, RemotePolicy, Salary } from '@/contract/events';
 
 export const makeJobPostingReply = (
   overrides: Partial<JobPostingReply['content']> = {},

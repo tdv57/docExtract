@@ -96,7 +96,8 @@ async def stream_agent_turn(
                         text += delta.text
                         yield TextDelta(text=delta.text)
                     elif isinstance(delta, ToolCallDeclarationStream):
-                        yield ToolCallEvent(tool_calls=[ToolIdentifier(id=delta.tool_call_id, name=delta.name)])
+                        if _is_known_tool(delta.name, tool_registry):
+                            yield ToolCallEvent(tool_calls=[ToolIdentifier(id=delta.tool_call_id, name=delta.name)])
                     elif isinstance(delta, ToolCallStream):
                         tool_calls[delta.id] = delta
                     else:
@@ -147,11 +148,14 @@ def _raise_if_result_wrong(text: str, tool_errors: list[ToolErrorReply], tool_su
         raise DocExtractError(ErrorCode.LLM_ERROR, "Une erreur est intervenue lors de la réponse de l'assistant")
 
 
+def _is_known_tool(tool_name: str, tool_registry: dict[str, Tool[Any]]) -> bool:
+    return tool_name in tool_registry
+
+
 def _run_tool_call(
     tool_call: ToolCall, tool_registry: dict[str, Tool[Any]]
 ) -> tuple[ToolSuccessReply | ToolErrorReply, ToolMessage]:
-    tool = tool_registry.get(tool_call.name)
-    if tool is None:
+    if not _is_known_tool(tool_call.name, tool_registry):
         error_message = "Un tool call avec un nom inconnu a été appelé. Tu dois corriger ce tool call."
         tool_outcome: ToolSuccessReply | ToolErrorReply = ToolErrorReply(
             llm_error=error_message,
@@ -171,6 +175,7 @@ def _run_tool_call(
             error_message,
         )
         return tool_outcome, tool_message
+    tool = tool_registry[tool_call.name]
     try:
         func = tool.func
         tool_res = func(tool_call.arguments)
@@ -306,7 +311,8 @@ async def _handle_async_tool_calls(
         else:
             tool_success.append(tool_outcome)
         tool_messages[tool_call.id] = tool_message
-        yield _process_tool_outcome_to_event(tool_outcome, tool_call)
+        if _is_known_tool(tool_call.name, tool_registry):
+            yield _process_tool_outcome_to_event(tool_outcome, tool_call)
 
 
 def _process_tool_outcome_to_event(
