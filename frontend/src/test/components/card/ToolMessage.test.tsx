@@ -9,17 +9,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("Affiche le libellé en cours et l'indicateur quand l'outil n'a pas de résultat", () => {
+it("Affiche le nom de l'outil, le badge en cours et l'indicateur quand l'outil n'a pas de résultat", () => {
   render(<ToolMessage message={toolMessage('call_1').message} />);
-  expect(screen.getByText("En train d'extraire l'annonce")).toBeInTheDocument();
-  expect(screen.getByRole('status')).toBeInTheDocument();
+  expect(screen.getByText("Extraction de l'annonce")).toBeInTheDocument();
+  expect(screen.getByText('en cours')).toHaveAttribute('data-variant', 'neutral');
+  expect(screen.getByRole('status', { name: "En train d'extraire l'annonce" })).toBeInTheDocument();
 });
 
 it("Affiche le libellé générique quand l'outil est inconnu", () => {
   vi.spyOn(console, 'debug').mockImplementation(() => {});
   render(<ToolMessage message={toolMessage('call_1', 'search_company').message} />);
-  expect(screen.getByText("En train d'exécuter un outil")).toBeInTheDocument();
-  expect(screen.getByRole('status')).toBeInTheDocument();
+  expect(screen.getByText('Outil')).toBeInTheDocument();
+  expect(screen.getByRole('status', { name: "En train d'exécuter un outil" })).toBeInTheDocument();
 });
 
 it("Affiche le succès et la carte de l'annonce sans indicateur", () => {
@@ -33,20 +34,18 @@ it("Affiche le succès et la carte de l'annonce sans indicateur", () => {
       }
     />,
   );
-  expect(screen.getByText("Extraction de l'annonce : succès")).toBeInTheDocument();
+  expect(screen.getByText("Extraction de l'annonce")).toBeInTheDocument();
+  expect(screen.getByText('succès')).toHaveAttribute('data-variant', 'success');
   expect(screen.getByRole('heading', { name: 'Développeur Full Stack' })).toBeInTheDocument();
   expect(screen.queryByText(/"title":/)).not.toBeInTheDocument();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
 it.each([
-  { status: ToolResultStatusEnumValue.FAILED, label: "Extraction de l'annonce : erreur" },
-  { status: ToolResultStatusEnumValue.INTERRUPTED, label: "Extraction de l'annonce : interrompu" },
-  {
-    status: ToolResultStatusEnumValue.NO_CONTENT,
-    label: "Extraction de l'annonce : aucun contenu",
-  },
-])('Affiche le statut $status et son message sans indicateur', ({ status, label }) => {
+  { status: ToolResultStatusEnumValue.FAILED, label: 'erreur' },
+  { status: ToolResultStatusEnumValue.INTERRUPTED, label: 'interrompu' },
+  { status: ToolResultStatusEnumValue.NO_CONTENT, label: 'aucun contenu' },
+])('Affiche le badge $label et son message sans indicateur', ({ status, label }) => {
   render(
     <ToolMessage
       message={
@@ -54,6 +53,7 @@ it.each([
       }
     />,
   );
+  expect(screen.getByText("Extraction de l'annonce")).toBeInTheDocument();
   expect(screen.getByText(label)).toBeInTheDocument();
   expect(screen.getByText('Explication')).toBeInTheDocument();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();

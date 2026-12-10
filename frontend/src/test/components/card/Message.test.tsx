@@ -16,7 +16,7 @@ it("Affiche le texte de l'assistant en Markdown", () => {
 
 it("Affiche un message d'outil avec son libellé", () => {
   render(<Message message={toolMessage('t1')} />);
-  expect(screen.getByText("En train d'extraire l'annonce")).toBeInTheDocument();
+  expect(screen.getByText("Extraction de l'annonce")).toBeInTheDocument();
 });
 
 it("Affiche le résultat d'un message d'outil", () => {
@@ -28,5 +28,5 @@ it("Affiche le résultat d'un message d'outil", () => {
       })}
     />,
   );
-  expect(screen.getByText("Extraction de l'annonce : interrompu")).toBeInTheDocument();
+  expect(screen.getByText('interrompu')).toBeInTheDocument();
 });
