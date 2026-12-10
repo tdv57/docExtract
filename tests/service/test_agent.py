@@ -577,6 +577,77 @@ async def test_async_agent_tool_calls_with_correction():
     ]
 
 
+async def test_async_agent_unknown_tool_emits_no_event_and_llm_corrects():
+    arguments = minimal_job_posting().model_dump_json()
+    unknown_tool_call = ToolCall(id="1", name="unknown", arguments=arguments)
+    tool_call = ToolCall(id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments)
+    mock_return_stream: list[list[LlmStreamResponse]] = [
+        [
+            TextStreamChunk(text="Salut"),
+            ToolCallDeclarationStream(tool_call_id="1", name="unknown"),
+            unknown_tool_call,
+        ],
+        [
+            TextStreamChunk(text="Salut2"),
+            ToolCallDeclarationStream(tool_call_id="2", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            tool_call,
+        ],
+        [TextStreamChunk(text="fin")],
+    ]
+    llm_provider = FakeProvider(tokens=[], mock_return_stream=mock_return_stream)
+    turn_messages: list[Message] = []
+    events = [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5, turn_messages)]
+
+    assert [type(event) for event in events] == [
+        TextDelta,
+        TextDelta,
+        ToolCallEvent,
+        ToolResultSuccessEvent,
+        TextDelta,
+    ]
+    assert turn_messages[:2] == [
+        AssistantToolCallMessage(role="assistant_tool_calls", tool_calls=[unknown_tool_call], content="Salut"),
+        ToolMessage(
+            role="tool",
+            content="Ce tool call c'est mal passé\ntool_call_name:unknown\n"
+            + "Error: Un tool call avec un nom inconnu a été appelé. Tu dois corriger ce tool call.",
+            tool_call_id="1",
+        ),
+    ]
+
+
+async def test_async_agent_emits_only_known_tools_when_mixed_with_unknown():
+    arguments = minimal_job_posting().model_dump_json()
+    tool_call = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments)
+    unknown_tool_call = ToolCall(id="2", name="unknown", arguments=arguments)
+    mock_return_stream: list[list[LlmStreamResponse]] = [
+        [
+            ToolCallDeclarationStream(tool_call_id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name),
+            ToolCallDeclarationStream(tool_call_id="2", name="unknown"),
+            tool_call,
+            unknown_tool_call,
+        ],
+        [TextStreamChunk(text="fin")],
+    ]
+    llm_provider = FakeProvider(tokens=[], mock_return_stream=mock_return_stream)
+    turn_messages: list[Message] = []
+    events = [event async for event in stream_agent_turn([], TOOL_REGISTRY_DICT, llm_provider, 5, turn_messages)]
+
+    known_tool = ToolIdentifier(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name)
+    assert events == [
+        ToolCallEvent(tool_calls=[known_tool]),
+        ToolResultSuccessEvent(
+            tool_identifier=known_tool,
+            tool_reply=JobPostingReply(type="job_posting", content=extract_job_posting(arguments)),
+        ),
+        TextDelta(text="fin"),
+    ]
+    assert turn_messages[1:3] == [
+        ToolMessage(role="tool", content=ANY, tool_call_id="1"),
+        ToolMessage(role="tool", content=ANY, tool_call_id="2"),
+    ]
+
+
 async def test_async_agent_last_attempt_with_tool_choice_none():
     arguments_1 = minimal_job_posting().model_dump_json()
     tool_call_1 = ToolCall(id="1", name=EXTRACT_JOB_POSTING_TOOL_DEFINITION.name, arguments=arguments_1)
