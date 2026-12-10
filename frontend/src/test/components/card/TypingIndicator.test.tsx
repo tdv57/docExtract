@@ -1,5 +1,5 @@
 import { TypingIndicator } from '@/components/card/TypingIndicator';
-import { ASSISTANT_TYPING_LABEL } from '@/service/MessageService.label';
+import { ASSISTANT_TYPING_LABEL } from '@/service/MessageService';
 import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 

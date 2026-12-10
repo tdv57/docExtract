@@ -1,6 +1,6 @@
 import { MessageList } from '@/components/card/MessageList';
 import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
-import { ASSISTANT_TYPING_LABEL } from '@/service/MessageService.label';
+import { ASSISTANT_TYPING_LABEL } from '@/service/MessageService';
 import { assistantMessage, toolMessage, userMessage } from '@/test/fixture/message';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';

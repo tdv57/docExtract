@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import type { ToolReply } from '@/contract/events.generated';
 import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
-import { getToolMessageLabel, isKnownTool } from '@/service/MessageService';
-import { TOOL_RESULT_STATUS_LABELS } from '@/service/MessageService.label';
+import { getToolMessageLabel, isKnownTool } from '@/service/ToolMessageService';
+import { TOOL_CALL_STATUS_LABELS } from '@/service/ToolMessageService.label';
 import type { ToolMessageT } from '@/types/chat';
 import { ToolReplyContent } from './tools/ToolReplyContent';
 import { TypingIndicator } from './TypingIndicator';
@@ -21,7 +21,7 @@ export function ToolMessage({ message }: ToolMessagePropsT) {
   }, [toolName]);
 
   if (!toolResult) return <ToolMessagePending label={label.running} />;
-  const doneLabel = `${label.done} : ${TOOL_RESULT_STATUS_LABELS[toolResult.status]}`;
+  const doneLabel = `${label.done} : ${TOOL_CALL_STATUS_LABELS[toolResult.status]}`;
   if (toolResult.status === ToolResultStatusEnumValue.SUCCEEDED) {
     return <ToolMessageSuccess label={doneLabel} toolReply={toolResult.toolReply} />;
   }

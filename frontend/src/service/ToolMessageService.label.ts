@@ -1,8 +1,7 @@
-import type { ToolResultStatusEnum } from '@/enums/ToolResultStatusEnum';
+import type { ToolCallStatusEnum } from '@/enums/ToolCallStatusEnum';
 
-export const ASSISTANT_TYPING_LABEL = "L'assistant répond";
-
-export const TOOL_RESULT_STATUS_LABELS: Record<ToolResultStatusEnum, string> = {
+export const TOOL_CALL_STATUS_LABELS: Record<ToolCallStatusEnum, string> = {
+  pending: 'en cours',
   succeeded: 'succès',
   failed: 'erreur',
   interrupted: 'interrompu',
