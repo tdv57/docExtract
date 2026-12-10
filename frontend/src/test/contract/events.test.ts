@@ -1,5 +1,6 @@
 import { parseStreamEvent } from '@/contract/events';
-import type { ChatEventData } from '@/contract/events';import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ChatEventData } from '@/contract/events';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 describe('parseStreamEvent', () => {
   afterEach(() => {
@@ -75,4 +76,5 @@ describe('parseStreamEvent', () => {
 
     expect(parseStreamEvent({ type: 'tool_call', tool_calls: [{ id: 'call_1' }] })).toBeUndefined();
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('Événement hors contrat'));
-  });});
+  });
+});
