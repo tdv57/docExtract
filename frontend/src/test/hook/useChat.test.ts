@@ -2,12 +2,12 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { chatStream } from '../../api/ChatStream';
 import { ChatMessageTypeEnumValue } from '../../enums/ChatMessageTypeEnum';
 import { renderHook } from '@testing-library/react';
+import { useChat } from '../../hook/useChat';
 import {
   TOOL_CALL_ERROR_FROM_STREAM,
   TOOL_CALL_INTERRUPTED,
   TOOL_CALL_NO_RESULT,
-  useChat,
-} from '../../hook/useChat';
+} from '@/reducer/ConversationReducer.label';
 import { act } from 'react';
 import { deleteChat } from '@/api/Chat';
 import { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
@@ -299,6 +299,29 @@ it('Ne doit pas appeler chatstream si un stream est déjà en cours', async () =
   });
 
   expect(mockedChatStream).toHaveBeenCalledTimes(1);
+});
+
+it('Doit ouvrir un seul flux si on envoie deux messages dans le même rendu', async () => {
+  mockedChatStream.mockImplementation(async (_id: string, _message: string, onEvent) => {
+    onEvent({ type: ChatMessageTypeEnumValue.TEXT_DELTA, text: 'Bonjour' });
+  });
+
+  const { result } = renderHook(() => useChat());
+  await act(async () => {
+    const { sendMessage } = result.current;
+    await Promise.all([
+      sendMessage(getUserMessage('Premier')),
+      sendMessage(getUserMessage('Second')),
+    ]);
+  });
+
+  expect(mockedChatStream).toHaveBeenCalledTimes(1);
+  expect(result.current.messages).toEqual([
+    expect.objectContaining({ message: { type: TypeMessageEnumValue.USER, content: 'Premier' } }),
+    expect.objectContaining({
+      message: { type: TypeMessageEnumValue.ASSISTANT, content: 'Bonjour' },
+    }),
+  ]);
 });
 
 it("Doit remettre les messages de contexte et d'erreur à 0 au second message", async () => {

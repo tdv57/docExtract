@@ -1,113 +1,56 @@
-import { useRef, useState } from 'react';
-import type { MessageT, ToolResultMessageErrorT } from '../types/chat';
+import { useReducer, useRef } from 'react';
+import type { MessageT } from '../types/chat';
 import { ChatMessageTypeEnumValue } from '../enums/ChatMessageTypeEnum';
 import { chatStream } from '../api/ChatStream';
 import { deleteChat } from '@/api/Chat';
-import type { ChatEventData, TextDelta, ToolCallEvent, ToolResultEvent } from '@/contract/events';
-import { TypeMessageEnumValue } from '@/enums/TypeMessageEnum';
-import { fromToolResultEventToToolResultMessage } from '@/mapper/MessageMapper';
-import { ToolResultStatusEnumValue } from '@/enums/ToolResultStatusEnum';
-
-export const TOOL_CALL_INTERRUPTED = 'Appel interrompu';
-export const TOOL_CALL_ERROR_FROM_STREAM = "L'appel a été interrompu par une erreur";
-export const TOOL_CALL_NO_RESULT = 'Aucun résultat reçu';
-
-type StreamEndReasonT = 'completed' | 'stopped' | 'error';
-
-const PENDING_TOOL_CALL_RESULT: Record<StreamEndReasonT, ToolResultMessageErrorT> = {
-  completed: { status: ToolResultStatusEnumValue.NO_CONTENT, message: TOOL_CALL_NO_RESULT },
-  stopped: { status: ToolResultStatusEnumValue.INTERRUPTED, message: TOOL_CALL_INTERRUPTED },
-  error: { status: ToolResultStatusEnumValue.FAILED, message: TOOL_CALL_ERROR_FROM_STREAM },
-};
+import type { ChatEventData } from '@/contract/events';
+import { ConversationActionTypeEnumValue } from '@/enums/reducer/ConversationActionTypeEnum';
+import { StreamEndReasonEnumValue, type StreamEndReasonEnum } from '@/enums/StreamEndReasonEnum';
+import { conversationReducer, createConversationState } from '@/reducer/ConversationReducer';
 
 export function useChat() {
-  const [messages, setMessages] = useState<MessageT[]>([]);
-  const [notice, setNotice] = useState<string>('');
-  const [error, setError] = useState<string>('');
-  const [isStreaming, setIsStreaming] = useState<boolean>(false);
-  const [input, setInput] = useState<string>('');
+  const [state, dispatch] = useReducer(conversationReducer, undefined, () =>
+    createConversationState(crypto.randomUUID()),
+  );
   const abortController = useRef<AbortController | undefined>(undefined);
-  const streamEndReason = useRef<StreamEndReasonT>('completed');
+  const { conversationId, messages, error, notice, isStreaming, input } = state;
 
-  const conversationId = useRef(crypto.randomUUID());
-  const handleTextDelta = (event: TextDelta) => {
-    setMessages((prev) => {
-      const lastMessage: MessageT | undefined = prev.at(-1);
-      if (!lastMessage) return prev;
-      if (lastMessage.message.type !== TypeMessageEnumValue.ASSISTANT) {
-        return [
-          ...prev,
-          {
-            id: crypto.randomUUID(),
-            message: { type: TypeMessageEnumValue.ASSISTANT, content: event.text },
-          },
-        ];
-      }
-      return [
-        ...prev.slice(0, -1),
-        {
-          ...lastMessage,
-          message: {
-            type: lastMessage.message.type,
-            content: lastMessage.message.content + event.text,
-          },
-        },
-      ];
-    });
-  };
-
-  const handleToolCall = (event: ToolCallEvent) => {
-    setMessages((prev) => {
-      if (!prev.at(-1)) return prev;
-      return [
-        ...prev,
-        ...event.tool_calls.map((toolCall) => ({
-          id: crypto.randomUUID(),
-          message: {
-            type: TypeMessageEnumValue.TOOL,
-            toolCall: { id: toolCall.id, name: toolCall.name },
-            toolResult: undefined,
-          },
-        })),
-      ];
-    });
-  };
-
-  const handleToolResult = (event: ToolResultEvent) => {
-    setMessages((prev) =>
-      prev.map((messageWrapper) => {
-        const message = messageWrapper.message;
-        if (
-          message.type !== TypeMessageEnumValue.TOOL ||
-          message.toolCall.id !== event.tool_identifier.id
-        ) {
-          return messageWrapper;
-        }
-        return {
-          ...messageWrapper,
-          message: { ...message, toolResult: fromToolResultEventToToolResultMessage(event) },
-        };
-      }),
-    );
-  };
-
-  const onEvent = (event: ChatEventData) => {
+  const dispatchEvent = (event: ChatEventData) => {
     switch (event.type) {
       case ChatMessageTypeEnumValue.TEXT_DELTA:
-        handleTextDelta(event);
+        dispatch({
+          type: ConversationActionTypeEnumValue.TEXT_DELTA,
+          conversationId,
+          messageId: crypto.randomUUID(),
+          event,
+        });
         break;
       case ChatMessageTypeEnumValue.TOOL_CALL:
-        handleToolCall(event);
+        dispatch({
+          type: ConversationActionTypeEnumValue.TOOL_CALL,
+          conversationId,
+          toolCalls: event.tool_calls.map((toolCall) => ({
+            messageId: crypto.randomUUID(),
+            toolCall,
+          })),
+        });
         break;
       case ChatMessageTypeEnumValue.TOOL_RESULT:
-        handleToolResult(event);
+        dispatch({ type: ConversationActionTypeEnumValue.TOOL_RESULT, conversationId, event });
         break;
       case ChatMessageTypeEnumValue.CONTEXT:
-        setNotice(event.message);
+        dispatch({
+          type: ConversationActionTypeEnumValue.CONTEXT,
+          conversationId,
+          message: event.message,
+        });
         break;
       case ChatMessageTypeEnumValue.ERROR:
-        streamEndReason.current = 'error';
-        setError(event.message);
+        dispatch({
+          type: ConversationActionTypeEnumValue.ERROR,
+          conversationId,
+          message: event.message,
+        });
         break;
       case ChatMessageTypeEnumValue.DONE:
         break;
@@ -116,81 +59,58 @@ export function useChat() {
 
   const sendMessage = async (message: Omit<MessageT, 'id'> & { message: { type: 'user' } }) => {
     const content = message.message.content.trim();
-    if (isStreaming || !content) return;
-    setError('');
-    setNotice('');
-    setIsStreaming(true);
-    streamEndReason.current = 'completed';
-    abortController.current = new AbortController();
-    setMessages((prev) => {
-      return [
-        ...prev,
-        { message: { type: TypeMessageEnumValue.USER, content }, id: crypto.randomUUID() },
-      ];
-    });
+    if (abortController.current || !content) return;
 
-    const sentConversationId = conversationId.current;
-    let hasReceivedContent = false;
-    const trackEvent = (event: ChatEventData) => {
-      if (
-        event.type === ChatMessageTypeEnumValue.TEXT_DELTA ||
-        event.type === ChatMessageTypeEnumValue.TOOL_CALL
-      ) {
-        hasReceivedContent = true;
-      }
-      onEvent(event);
+    const controller = new AbortController();
+    abortController.current = controller;
+    let reason: StreamEndReasonEnum = StreamEndReasonEnumValue.COMPLETED;
+    const onEvent = (event: ChatEventData) => {
+      if (event.type === ChatMessageTypeEnumValue.ERROR) reason = StreamEndReasonEnumValue.ERROR;
+      dispatchEvent(event);
     };
 
+    dispatch({
+      type: ConversationActionTypeEnumValue.TURN_STARTED,
+      conversationId,
+      messageId: crypto.randomUUID(),
+      content,
+    });
     try {
-      await chatStream(sentConversationId, content, trackEvent, abortController.current.signal);
+      await chatStream(conversationId, content, onEvent, controller.signal);
+      if (controller.signal.aborted) reason = StreamEndReasonEnumValue.STOPPED;
     } catch (e) {
-      streamEndReason.current = 'error';
-      setError(e instanceof Error ? e.message : 'Une erreur est survenue');
+      reason = StreamEndReasonEnumValue.ERROR;
+      dispatch({
+        type: ConversationActionTypeEnumValue.ERROR,
+        conversationId,
+        message: e instanceof Error ? e.message : 'Une erreur est survenue',
+      });
     } finally {
-      setIsStreaming(false);
-      markPendingToolCalls(PENDING_TOOL_CALL_RESULT[streamEndReason.current]);
-      if (!hasReceivedContent && conversationId.current === sentConversationId) {
-        setMessages((prev) => prev.slice(0, -1));
-        setInput(content);
-      }
+      abortController.current = undefined;
+      dispatch({ type: ConversationActionTypeEnumValue.STREAM_ENDED, conversationId, reason });
     }
   };
 
   const stopMessage = () => {
-    streamEndReason.current = 'stopped';
     abortController.current?.abort();
   };
 
-  const markPendingToolCalls = (toolResult: ToolResultMessageErrorT) => {
-    setMessages((prev) =>
-      prev.map((messageWrapper) => {
-        const message = messageWrapper.message;
-        if (message.type !== TypeMessageEnumValue.TOOL || message.toolResult) {
-          return messageWrapper;
-        }
-        return {
-          ...messageWrapper,
-          message: { ...message, toolResult: { ...toolResult } },
-        };
-      }),
-    );
-  };
-
-  const resetParams = () => {
-    setMessages([]);
-    setError('');
-    setNotice('');
-    setInput('');
-    streamEndReason.current = 'completed';
+  const setInput = (newInput: string) => {
+    dispatch({
+      type: ConversationActionTypeEnumValue.INPUT_CHANGED,
+      conversationId,
+      input: newInput,
+    });
   };
 
   const resetConversation = async () => {
-    const oldId = conversationId.current;
-    conversationId.current = crypto.randomUUID();
     abortController.current?.abort();
-    resetParams();
+    dispatch({
+      type: ConversationActionTypeEnumValue.RESET,
+      conversationId: crypto.randomUUID(),
+    });
     try {
-      await deleteChat(oldId);
+      await deleteChat(conversationId);
     } catch (e) {
       console.error(e);
     }
