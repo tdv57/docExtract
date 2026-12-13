@@ -16,8 +16,8 @@ type ConversationActionBaseT = {
   conversationId: string;
 };
 
-export type SendActionT = ConversationActionBaseT & {
-  type: typeof ConversationActionTypeEnumValue.SEND;
+export type TurnStartedActionT = ConversationActionBaseT & {
+  type: typeof ConversationActionTypeEnumValue.TURN_STARTED;
   messageId: string;
   content: string;
 };
@@ -63,7 +63,7 @@ export type ResetActionT = ConversationActionBaseT & {
 };
 
 export type ConversationActionT =
-  | SendActionT
+  | TurnStartedActionT
   | InputChangedActionT
   | TextDeltaActionT
   | ToolCallActionT

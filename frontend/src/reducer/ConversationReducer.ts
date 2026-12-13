@@ -6,10 +6,10 @@ import type { MessageT } from '@/types/chat';
 import type {
   ConversationActionT,
   ConversationStateT,
-  SendActionT,
   TextDeltaActionT,
   ToolCallActionT,
   ToolResultActionT,
+  TurnStartedActionT,
 } from '@/types/reducer/ConversationReducer';
 import { PENDING_TOOL_CALL_RESULT } from './ConversationReducer.label';
 
@@ -24,12 +24,7 @@ export function createConversationState(conversationId: string): ConversationSta
   };
 }
 
-export function canSend(state: ConversationStateT, content: string): boolean {
-  return !state.isStreaming && content.trim() !== '';
-}
-
-function send(state: ConversationStateT, action: SendActionT): ConversationStateT {
-  if (!canSend(state, action.content)) return state;
+function startTurn(state: ConversationStateT, action: TurnStartedActionT): ConversationStateT {
   return {
     ...state,
     error: '',
@@ -39,7 +34,7 @@ function send(state: ConversationStateT, action: SendActionT): ConversationState
       ...state.messages,
       {
         id: action.messageId,
-        message: { type: TypeMessageEnumValue.USER, content: action.content.trim() },
+        message: { type: TypeMessageEnumValue.USER, content: action.content },
       },
     ],
   };
@@ -134,8 +129,8 @@ export function conversationReducer(
   }
   if (action.conversationId !== state.conversationId) return state;
   switch (action.type) {
-    case ConversationActionTypeEnumValue.SEND:
-      return send(state, action);
+    case ConversationActionTypeEnumValue.TURN_STARTED:
+      return startTurn(state, action);
     case ConversationActionTypeEnumValue.INPUT_CHANGED:
       return { ...state, input: action.input };
     case ConversationActionTypeEnumValue.TEXT_DELTA:

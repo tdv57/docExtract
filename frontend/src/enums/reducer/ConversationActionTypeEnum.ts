@@ -1,5 +1,5 @@
 export const ConversationActionTypeEnumValue = {
-  SEND: 'SEND',
+  TURN_STARTED: 'TURN_STARTED',
   INPUT_CHANGED: 'INPUT_CHANGED',
   TEXT_DELTA: 'TEXT_DELTA',
   TOOL_CALL: 'TOOL_CALL',

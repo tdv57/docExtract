@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  canSend,
-  conversationReducer,
-  createConversationState,
-} from '@/reducer/ConversationReducer';
+import { conversationReducer, createConversationState } from '@/reducer/ConversationReducer';
 import {
   TOOL_CALL_ERROR_FROM_STREAM,
   TOOL_CALL_INTERRUPTED,
@@ -48,8 +44,8 @@ type ConversationActionByTypeT = {
 };
 
 const makeActionsByType = (conversationId: string): ConversationActionByTypeT => ({
-  [ConversationActionTypeEnumValue.SEND]: {
-    type: ConversationActionTypeEnumValue.SEND,
+  [ConversationActionTypeEnumValue.TURN_STARTED]: {
+    type: ConversationActionTypeEnumValue.TURN_STARTED,
     conversationId,
     messageId: 'u2',
     content: 'Encore',
@@ -110,17 +106,7 @@ describe('createConversationState', () => {
   });
 });
 
-describe('canSend', () => {
-  it.each([
-    { label: 'contenu valide, pas de flux', isStreaming: false, content: 'Salut', expected: true },
-    { label: 'flux en cours', isStreaming: true, content: 'Salut', expected: false },
-    { label: 'contenu blanc', isStreaming: false, content: '   ', expected: false },
-  ])('$label -> $expected', ({ isStreaming, content, expected }) => {
-    expect(canSend(makeState({ isStreaming }), content)).toBe(expected);
-  });
-});
-
-describe('SEND', () => {
+describe('TURN_STARTED', () => {
   it("Doit ajouter la question avec l'id fourni, vider error/notice et démarrer le flux", () => {
     const state = makeState({
       error: 'ancienne erreur',
@@ -129,7 +115,7 @@ describe('SEND', () => {
     });
 
     const next = reduce(state, {
-      type: ConversationActionTypeEnumValue.SEND,
+      type: ConversationActionTypeEnumValue.TURN_STARTED,
       conversationId: CONVERSATION_ID,
       messageId: 'u1',
       content: 'Salut',
@@ -142,30 +128,6 @@ describe('SEND', () => {
       isStreaming: true,
       messages: [userMessage('u1', 'Salut')],
     });
-  });
-
-  it('Doit enlever les espaces autour de la question', () => {
-    const next = reduce(makeState(), {
-      type: ConversationActionTypeEnumValue.SEND,
-      conversationId: CONVERSATION_ID,
-      messageId: 'u1',
-      content: '   Salut   ',
-    });
-
-    expect(next.messages).toEqual([userMessage('u1', 'Salut')]);
-  });
-
-  it('Doit ignorer un envoi pendant un flux', () => {
-    const state = streamingState();
-
-    const next = reduce(state, {
-      type: ConversationActionTypeEnumValue.SEND,
-      conversationId: CONVERSATION_ID,
-      messageId: 'u2',
-      content: 'Encore',
-    });
-
-    expect(next).toBe(state);
   });
 });
 
@@ -510,7 +472,7 @@ describe('RESET', () => {
       conversationId: 'conversation-2',
     });
     const sent = reduce(reset, {
-      type: ConversationActionTypeEnumValue.SEND,
+      type: ConversationActionTypeEnumValue.TURN_STARTED,
       conversationId: 'conversation-2',
       messageId: 'u2',
       content: 'Nouvelle question',
