@@ -2,9 +2,10 @@ from datetime import UTC, datetime, timedelta
 
 from docextract.enums.llm_agent_enum import LlmAgentEnum
 from docextract.enums.llm_exchange_end_reason_enum import LlmExchangeEndReasonEnum
+from docextract.llm.types import TextMessage
 from docextract.models.debug_log import LlmExchangeLog
 from docextract.models.llm_exchange import LlmExchange, LlmExchangeRequest, LlmExchangeResponse
-from docextract.service.conversation_journal import ConversationJournalStore
+from docextract.observability.conversation_journal import ConversationJournalStore
 
 START = datetime(2026, 12, 14, 10, 30, tzinfo=UTC)
 TTL = timedelta(minutes=60)
@@ -32,9 +33,9 @@ def make_log(exchange_id: str) -> LlmExchangeLog:
             request=LlmExchangeRequest(
                 model="mymodel",
                 temperature=0,
-                messages=[{"role": "user", "content": "Bonjour"}],
+                messages=[TextMessage(role="user", content="Bonjour")],
                 tools=[],
-                tool_choice=None,
+                tool_choice="auto",
             ),
             response=LlmExchangeResponse(text="Salut", tool_calls=[]),
         ),

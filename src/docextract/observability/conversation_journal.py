@@ -1,13 +1,7 @@
-from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
+from docextract.core.clock import Clock, utc_now
 from docextract.models.debug_log import LlmExchangeLog
-
-Clock = Callable[[], datetime]
-
-
-def utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 class ConversationJournal:
