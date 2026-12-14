@@ -1,7 +1,7 @@
 from datetime import timedelta
 
-from docextract.core.clock import Clock, utc_now
 from docextract.models.debug_log import LlmExchangeLog
+from docextract.observability.clock import Clock, utc_now
 
 
 class ConversationJournal:

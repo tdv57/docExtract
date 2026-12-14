@@ -4,7 +4,6 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from uuid import uuid4
 
-from docextract.core.clock import Clock, utc_now
 from docextract.enums.llm_agent_enum import LlmAgentEnum
 from docextract.enums.llm_exchange_end_reason_enum import LlmExchangeEndReasonEnum
 from docextract.llm.provider import LlmProvider
@@ -19,6 +18,7 @@ from docextract.llm.types import (
 )
 from docextract.models.debug_log import LlmExchangeLog
 from docextract.models.llm_exchange import LlmExchange, LlmExchangeRequest, LlmExchangeResponse, LlmExchangeTool
+from docextract.observability.clock import Clock, utc_now
 from docextract.observability.conversation_journal import ConversationJournal
 
 logger = logging.getLogger(__name__)
