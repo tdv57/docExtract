@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import Generator
 
 import pytest
-from tests.fake_llm import FakeProvider
+from tests.llm.fake_provider import FakeProvider
 from tests.llm_helper import get_message_with_n_tokens
 from tests.models.test_job_posting import minimal_job_posting
 

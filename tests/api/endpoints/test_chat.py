@@ -5,7 +5,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, TypeAdapter, ValidationError
-from tests.fake_llm import FakeProvider, use_fake_llm_provider
+from tests.fake_llm import use_fake_llm_provider
+from tests.llm.fake_provider import FakeProvider
 from tests.llm_helper import get_message_with_n_tokens
 
 from docextract.api.dependencies import get_tool_registry

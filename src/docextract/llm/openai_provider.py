@@ -6,6 +6,7 @@ from openai.types.chat import ChatCompletion, ChatCompletionChunk
 
 from docextract.exceptions.doc_extract_error import DocExtractError
 from docextract.exceptions.error_code import ErrorCode
+from docextract.llm.provider import LlmProvider
 from docextract.llm.types import (
     LlmResponse,
     LlmStreamResponse,
@@ -25,7 +26,7 @@ from docextract.mapper.llm.open_ai import (
 )
 
 
-class OpenAIProvider:
+class OpenAIProvider(LlmProvider):
     def __init__(self, llm_client: AsyncOpenAI, model: str):
         self._client = llm_client
         self._model = model

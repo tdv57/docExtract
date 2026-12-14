@@ -1,4 +1,4 @@
-from tests.fake_llm import FakeProvider
+from tests.llm.fake_provider import FakeProvider
 
 from docextract.llm.types import TextMessage
 from docextract.service.resume import resume_messages
