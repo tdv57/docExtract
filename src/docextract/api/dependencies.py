@@ -6,8 +6,8 @@ from docextract.api.schemas.chat import ChatRequest
 from docextract.core.config import Settings, get_settings
 from docextract.core.conversation_journal_store import get_conversation_journal_store
 from docextract.core.llm_client import (
-    build_chat_llm_provider,
-    build_chat_llm_resume_provider,
+    get_base_llm_provider,
+    get_base_llm_resume_provider,
     get_llm_provider,
     get_llm_resume_provider,
 )
@@ -28,20 +28,20 @@ ConversationJournalStoreDep = Annotated[ConversationJournalStore, Depends(get_co
 
 def get_chat_llm_provider(
     chat_request: ChatRequest,
-    llm_provider: Annotated[LlmProvider, Depends(get_llm_provider)],
+    llm_provider: Annotated[LlmProvider, Depends(get_base_llm_provider)],
     settings: SettingsDep,
     journal_store: ConversationJournalStoreDep,
 ) -> LlmProvider:
-    return build_chat_llm_provider(llm_provider, chat_request.conversation_id, settings, journal_store)
+    return get_llm_provider(llm_provider, chat_request.conversation_id, settings, journal_store)
 
 
 def get_chat_llm_resume_provider(
     chat_request: ChatRequest,
-    llm_resume_provider: Annotated[LlmProvider, Depends(get_llm_resume_provider)],
+    llm_resume_provider: Annotated[LlmProvider, Depends(get_base_llm_resume_provider)],
     settings: SettingsDep,
     journal_store: ConversationJournalStoreDep,
 ) -> LlmProvider:
-    return build_chat_llm_resume_provider(llm_resume_provider, chat_request.conversation_id, settings, journal_store)
+    return get_llm_resume_provider(llm_resume_provider, chat_request.conversation_id, settings, journal_store)
 
 
 LlmProviderDep = Annotated[LlmProvider, Depends(get_chat_llm_provider)]

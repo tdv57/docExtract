@@ -9,12 +9,8 @@ from openai.types.chat import (
     ChatCompletionToolChoiceOptionParam,
 )
 
-from docextract.core import get_llm_provider
-from docextract.core.llm_client import get_llm_resume_provider
 from docextract.enums.finish_reason_enum import FinishReasonEnum
 from docextract.llm.types import ToolCall
-from docextract.main import app
-from tests.llm.fake_provider import FakeProvider
 
 
 def make_chunck(
@@ -112,8 +108,3 @@ class FakeLLM:
             yield make_chunck(index=tool.index, id=tool.tool_call_id, name=tool.name, arguments=tool.arguments)
         if self.error:
             raise self.error
-
-
-def use_fake_llm_provider(fake_provider: FakeProvider, fake_resume_provider: FakeProvider) -> None:
-    app.dependency_overrides[get_llm_provider] = lambda: fake_provider
-    app.dependency_overrides[get_llm_resume_provider] = lambda: fake_resume_provider

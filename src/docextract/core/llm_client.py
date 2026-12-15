@@ -19,16 +19,16 @@ def get_llm_client() -> AsyncOpenAI:
 
 
 @lru_cache
-def get_llm_provider() -> LlmProvider:
+def get_base_llm_provider() -> LlmProvider:
     return OpenAIProvider(get_llm_client(), get_settings().llm.model)
 
 
 @lru_cache
-def get_llm_resume_provider() -> LlmProvider:
+def get_base_llm_resume_provider() -> LlmProvider:
     return OpenAIProvider(get_llm_client(), get_settings().llm.resume_model)
 
 
-def build_chat_llm_provider(
+def get_llm_provider(
     llm_provider: LlmProvider,
     conversation_id: str,
     settings: Settings,
@@ -45,7 +45,7 @@ def build_chat_llm_provider(
     return RecordingProvider(llm_provider, context, journal_store.get_or_create(conversation_id))
 
 
-def build_chat_llm_resume_provider(
+def get_llm_resume_provider(
     llm_resume_provider: LlmProvider,
     conversation_id: str,
     settings: Settings,

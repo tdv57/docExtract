@@ -6,13 +6,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from openai import OpenAIError
-from tests.fake_llm import FakeLLM, use_fake_llm_provider
+from tests.api.endpoints.helpers import use_fake_llm_provider
+from tests.fake_llm import FakeLLM
 from tests.llm.fake_provider import FakeProvider
 from tests.llm_helper import get_message_with_n_tokens
 
-from docextract.core import get_llm_provider
 from docextract.core.config.settings import get_settings
 from docextract.core.conversation_journal_store import get_conversation_journal_store
+from docextract.core.llm_client import get_base_llm_provider
 from docextract.llm.openai_provider import OpenAIProvider
 from docextract.main import app
 from docextract.observability.conversation_journal import ConversationJournalStore
@@ -120,7 +121,7 @@ def test_debug_never_contains_the_api_key(debug_enabled, client: TestClient):
     api_key = get_settings().llm.openrouter_api_key.get_secret_value()
     openai_client = FakeLLM(["Bon"], error=OpenAIError(f"Incorrect API key provided: {api_key}"))
     use_fake_llm_provider(FakeProvider([]), FakeProvider([]))
-    app.dependency_overrides[get_llm_provider] = lambda: OpenAIProvider(openai_client, "mymodel")  # type: ignore[arg-type]
+    app.dependency_overrides[get_base_llm_provider] = lambda: OpenAIProvider(openai_client, "mymodel")  # type: ignore[arg-type]
 
     post_chat(client)
 
