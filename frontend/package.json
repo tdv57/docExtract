@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "contract:types": "json2ts -i ../docs/chat_event_data.json -o src/contract/events.generated.ts --additionalProperties=false",
-    "contract:check": "npm run contract:types && git diff --exit-code src/contract/events.generated.ts && tsc -b --force && vitest run"
+    "contract:api": "openapi-ts -i ../docs/openapi.json -o src/contract/openapi.generated -p @hey-api/typescript --no-log-file",
+    "contract:check": "npm run contract:types && npm run contract:api && sh script/check-contract.sh && tsc -b --force && vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -37,6 +38,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@hey-api/openapi-ts": "0.99.0",
     "@tailwindcss/typography": "^0.5.20",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

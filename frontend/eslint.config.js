@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 
 export default defineConfig([
-  { ignores: ['src/contract/events.generated.ts'] },
+  { ignores: ['src/contract/events.generated.ts', 'src/contract/openapi.generated/**'] },
   globalIgnores(['dist']),
   {
     files: ['**/*.{ts,tsx}'],
@@ -37,6 +37,11 @@ export default defineConfig([
               group: ['**/events.generated'],
               message:
                 'Importer les types du contrat depuis @/contract/events, pas le fichier généré.',
+            },
+            {
+              group: ['**/openapi.generated', '**/openapi.generated/**'],
+              message:
+                'Importer les types du contrat depuis @/contract/debug, pas le dossier généré.',
             },
           ],
         },

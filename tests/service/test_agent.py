@@ -4,7 +4,7 @@ from typing import get_args
 from unittest.mock import ANY
 
 import pytest
-from tests.fake_llm import FakeProvider
+from tests.llm.fake_provider import FakeProvider
 from tests.llm_helper import get_llm_response_with_tool_calls
 from tests.models.test_job_posting import minimal_job_posting
 

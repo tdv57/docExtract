@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.fake_llm import SpyLlmProvider
+from tests.llm.spy_llm_provider import SpyLlmProvider
 
 from docextract.llm.provider import LlmProvider
 from docextract.llm.types import AssistantToolCallMessage, Message, TextMessage, ToolCall, ToolMessage

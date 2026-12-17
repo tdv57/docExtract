@@ -117,6 +117,7 @@ export function useChat() {
   };
 
   return {
+    conversationId,
     messages,
     error,
     notice,

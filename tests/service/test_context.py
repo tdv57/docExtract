@@ -1,5 +1,5 @@
 import pytest
-from tests.fake_llm import FakeProvider
+from tests.llm.fake_provider import FakeProvider
 from tests.llm_helper import get_message_with_n_tokens, make_assistant_tool_calls
 
 from docextract.exceptions.doc_extract_error import DocExtractError
