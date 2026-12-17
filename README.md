@@ -87,6 +87,8 @@ npm ci
 npm run dev
 ```
 
+Panneau debug (échanges avec le LLM de la conversation) : copier `frontend/.env.example` en `frontend/.env.local` et passer `VITE_DEBUG_ENABLED=true`, avec `DEBUG__ENABLED=true` côté back. Le bouton « Debug » n'apparaît qu'avec `npm run dev` : un `npm run build` (dont l'image Docker) le désactive quelle que soit la variable.
+
 ## Lancement Docker
 
 ```bash
