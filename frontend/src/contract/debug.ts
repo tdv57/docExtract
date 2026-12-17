@@ -1,4 +1,5 @@
 export type {
+  GetChatDebugApiChatConversationIdDebugGetResponse as ChatDebugResponse,
   LlmAgentEnum,
   LlmExchange,
   LlmExchangeEndReasonEnum,
