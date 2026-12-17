@@ -1,11 +1,10 @@
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from docextract.enums.llm_agent_enum import LlmAgentEnum
-from docextract.enums.llm_exchange_end_reason_enum import LlmExchangeEndReasonEnum
-from docextract.llm.types import TextMessage
 from docextract.models.debug_log import LlmExchangeLog
-from docextract.models.llm_exchange import LlmExchange, LlmExchangeRequest, LlmExchangeResponse
 from docextract.observability.conversation_journal import ConversationJournalStore
+
+MakeLog = Callable[[str], LlmExchangeLog]
 
 START = datetime(2026, 12, 14, 10, 30, tzinfo=UTC)
 TTL = timedelta(minutes=60)
@@ -22,38 +21,18 @@ class FakeClock:
         self.now += timedelta(minutes=minutes)
 
 
-def make_log(exchange_id: str) -> LlmExchangeLog:
-    return LlmExchangeLog(
-        created_at=START,
-        value=LlmExchange(
-            id=exchange_id,
-            agent=LlmAgentEnum.ASSISTANT,
-            system_prompt_name="assistant_emploi/v2",
-            end_reason=LlmExchangeEndReasonEnum.COMPLETED,
-            request=LlmExchangeRequest(
-                model="mymodel",
-                temperature=0,
-                messages=[TextMessage(role="user", content="Bonjour")],
-                tools=[],
-                tool_choice="auto",
-            ),
-            response=LlmExchangeResponse(text="Salut", tool_calls=[]),
-        ),
-    )
-
-
 def get_exchange_ids(store: ConversationJournalStore, conversation_id: str) -> list[str]:
     return [log.value.id for log in store.get_logs(conversation_id)]
 
 
-def test_logs_are_returned_in_order_of_arrival():
+def test_logs_are_returned_in_order_of_arrival(make_log: MakeLog):
     store = ConversationJournalStore(TTL)
     store.get_or_create("c1").add(make_log("e1"))
     store.get_or_create("c1").add(make_log("e2"))
     assert get_exchange_ids(store, "c1") == ["e1", "e2"]
 
 
-def test_conversations_do_not_share_their_logs():
+def test_conversations_do_not_share_their_logs(make_log: MakeLog):
     store = ConversationJournalStore(TTL)
     store.get_or_create("c1").add(make_log("e1"))
     store.get_or_create("c2").add(make_log("e2"))
@@ -65,7 +44,7 @@ def test_unknown_conversation_has_no_log():
     assert ConversationJournalStore(TTL).get_logs("unknown") == []
 
 
-def test_delete_only_removes_the_given_conversation():
+def test_delete_only_removes_the_given_conversation(make_log: MakeLog):
     store = ConversationJournalStore(TTL)
     store.get_or_create("c1").add(make_log("e1"))
     store.get_or_create("c2").add(make_log("e2"))
@@ -75,7 +54,7 @@ def test_delete_only_removes_the_given_conversation():
     assert get_exchange_ids(store, "c2") == ["e2"]
 
 
-def test_write_after_delete_does_not_restore_the_conversation():
+def test_write_after_delete_does_not_restore_the_conversation(make_log: MakeLog):
     store = ConversationJournalStore(TTL)
     journal = store.get_or_create("c1")
     store.delete("c1")
@@ -83,7 +62,7 @@ def test_write_after_delete_does_not_restore_the_conversation():
     assert store.get_logs("c1") == []
 
 
-def test_journal_expires_when_ttl_is_reached():
+def test_journal_expires_when_ttl_is_reached(make_log: MakeLog):
     clock = FakeClock()
     store = ConversationJournalStore(TTL, clock)
     store.get_or_create("c1").add(make_log("e1"))
@@ -93,7 +72,7 @@ def test_journal_expires_when_ttl_is_reached():
     assert store.get_logs("c1") == []
 
 
-def test_adding_a_log_renews_the_ttl():
+def test_adding_a_log_renews_the_ttl(make_log: MakeLog):
     clock = FakeClock()
     store = ConversationJournalStore(TTL, clock)
     journal = store.get_or_create("c1")
@@ -103,7 +82,7 @@ def test_adding_a_log_renews_the_ttl():
     assert get_exchange_ids(store, "c1") == ["e1"]
 
 
-def test_only_inactive_conversation_expires():
+def test_only_inactive_conversation_expires(make_log: MakeLog):
     clock = FakeClock()
     store = ConversationJournalStore(TTL, clock)
     store.get_or_create("c1").add(make_log("e1"))
