@@ -3,3 +3,4 @@ node_modules
 package-lock.json
 coverage
 src/contract/events.generated.ts
+src/contract/openapi.generated

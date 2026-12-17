@@ -51,7 +51,10 @@ async def chat(
             yield ChatSse(event=SseEventEnum.CHAT, data=data)
 
 
-@chat_router.get("/{conversation_id}/debug")
+@chat_router.get(
+    "/{conversation_id}/debug",
+    responses={404: {"description": "Le mode debug est désactivé"}},
+)
 async def get_chat_debug(
     conversation_id: str,
     settings: SettingsDep,
