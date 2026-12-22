@@ -16,3 +16,5 @@ E2.md
 CLAUDE.md
 resume.txt
 cv.txt
+eval_models/results/
+eval_models/*/samples/
