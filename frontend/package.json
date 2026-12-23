@@ -16,7 +16,8 @@
     "test:coverage": "vitest run --coverage",
     "contract:types": "json2ts -i ../docs/chat_event_data.json -o src/contract/events.generated.ts --additionalProperties=false",
     "contract:api": "openapi-ts -i ../docs/openapi.json -o src/contract/openapi.generated -p @hey-api/typescript --no-log-file",
-    "contract:check": "npm run contract:types && npm run contract:api && sh script/check-contract.sh && tsc -b --force && vitest run"
+    "contract:check": "npm run contract:types && npm run contract:api && sh script/check-contract.sh && tsc -b --force && vitest run",
+    "view:eval_models": "(cd ../eval_models/frontend; npm run dev)"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

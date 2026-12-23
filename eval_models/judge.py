@@ -25,7 +25,8 @@ Winner = Literal["first", "second", "tie"]
 
 TIE: Final = "tie"
 
-JUDGE_MAX_TOKENS = 16_000
+JUDGE_TEMPERATURE = 0.7
+JUDGE_MAX_TOKENS = 6_000
 
 FIRST_THEN_SECOND: dict[str, Winner] = {"1": "first", "2": "second", TIE: TIE}
 SECOND_THEN_FIRST: dict[str, Winner] = {"1": "second", "2": "first", TIE: TIE}
@@ -66,7 +67,7 @@ def build_ask_judge(client: AsyncOpenAI, model: str) -> AskJudge:
         completion = await client.chat.completions.parse(
             model=model,
             messages=map_messages_to_open_ai_messages(messages),
-            temperature=0,
+            temperature=JUDGE_TEMPERATURE,
             max_tokens=JUDGE_MAX_TOKENS,
             response_format=JudgeVerdict,
             extra_body={"provider": {"require_parameters": True}},

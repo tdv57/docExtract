@@ -4,3 +4,4 @@ dans les arguments d'outil.
 La meilleure réponse est celle qui oublie le moins d'informations.
 Une information inventée ou fausse ne rapporte rien.
 Cite chaque information oubliée.
+La longueur ne compte pas : ni bonus ni malus.
